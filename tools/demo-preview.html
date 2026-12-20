@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo preview</title>
+<style>:root{--font-display:'Saira',system-ui,sans-serif;--font-body:system-ui,sans-serif}body{margin:0;background:#0b0c0f;color:#fff}#d{width:390px;height:640px;border-radius:0}</style>
+<link rel="stylesheet" href="../css/demo.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+</head><body><div id="d"></div>
+<script type="module">
+import { DemoPlayer } from '../js/demo/engine.js';
+import { DEMOS } from '../js/demo/demos.js';
+const q = new URLSearchParams(location.search);
+const p = new DemoPlayer(document.getElementById('d'), DEMOS[q.get('id') || 'back-squat']);
+window.player = p;
+if (q.get('t')) { p.seek(parseFloat(q.get('t'))); window.ready = true; } else { p.play(); window.ready = true; }
+</script></body></html>

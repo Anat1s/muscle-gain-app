@@ -1,0 +1,53 @@
+/* 3D 시연 화면 */
+.demo {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 60% at 50% 42%, #2a2b30 0%, #16171b 55%, #0b0c0f 100%);
+  border-radius: 18px;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.demo-canvas, .demo-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.demo-labels { position: absolute; inset: 0; pointer-events: none; }
+.demo-label {
+  position: absolute; left: 0; top: 0;
+  font: 600 10px/1 var(--font-display);
+  letter-spacing: 0.22em;
+  color: #f1f1f3;
+  white-space: nowrap;
+  text-shadow: 0 0 6px rgba(0,0,0,.8);
+  transition: opacity .2s;
+}
+.demo-label.red { color: #ff3b42; text-shadow: 0 0 8px rgba(255,40,40,.35); }
+
+.demo-head { position: absolute; left: 0; right: 0; top: 7%; text-align: center; pointer-events: none; padding: 0 12px; }
+.demo-intro, .demo-step { position: absolute; left: 0; right: 0; opacity: 0; transform: translateY(-6px); transition: opacity .45s, transform .45s; }
+.demo-intro.show, .demo-step.show { opacity: 1; transform: none; }
+.demo-intro .l1 {
+  font: 700 clamp(22px, 7.4vw, 34px)/1.05 var(--font-display);
+  letter-spacing: 0.14em; color: #f4f4f6;
+}
+.demo-intro .l2 {
+  margin-top: 4px;
+  font: 700 clamp(22px, 7.4vw, 34px)/1.05 var(--font-display);
+  letter-spacing: 0.14em; color: #ff2d36;
+}
+.demo-step .l1 {
+  font: 700 clamp(15px, 4.6vw, 21px)/1.1 var(--font-display);
+  letter-spacing: 0.16em; color: #f4f4f6;
+}
+.demo-step .num { color: #ff2d36; margin-right: .7em; }
+.demo-step .sub {
+  margin-top: 8px;
+  font: 600 clamp(11px, 3.2vw, 13px)/1.3 var(--font-body);
+  letter-spacing: 0.12em; color: #c9cad0;
+}
+.demo-step .rule { width: 28px; height: 2px; margin: 9px auto 0; background: #ff2d36; border-radius: 2px; }
+.demo-step .tag {
+  margin-top: 10px;
+  font: 700 10px/1 var(--font-display);
+  letter-spacing: 0.22em; color: #ff3b42;
+}
+.demo-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.12); }
+.demo-progress i { display: block; height: 100%; width: 0; background: rgba(255,255,255,.75); }

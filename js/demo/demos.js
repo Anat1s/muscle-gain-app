@@ -1,0 +1,318 @@
+// 운동 시연 데이터
+// 좌표: 미터, Y 위, 마네킹은 +Z(카메라 쪽)를 바라봄, 마네킹의 왼쪽 = +X
+// 손 위치 space: 'chest'(가슴 기준) | 'hang'(어깨 기준 오프셋) | 'world'
+// 각 step: title(영문 제목), sub(한글 큐), tag(선택), camera, keys(키프레임), markers(표시)
+
+const mirror = (p) => [-p[0], p[1], p[2]];
+const hands = (space, pL, poleL) => ({
+  handL: { space, p: pL, pole: poleL },
+  handR: { space, p: mirror(pL), pole: mirror(poleL) },
+});
+
+// 카메라 프리셋 (거리 약 5.5m, 마네킹이 화면 중앙~아래쪽 절반을 차지)
+const CAM = {
+  front34: { pos: [2.3, 1.55, 4.9], target: [0, 1.02, 0] },
+  front34Low: { pos: [2.0, 0.95, 5.0], target: [0, 0.98, 0] },
+  side: { pos: [5.3, 1.35, 1.0], target: [0, 0.98, 0] },
+  side34: { pos: [4.3, 1.75, 3.0], target: [0, 0.98, 0] },
+  back34: { pos: [-2.6, 1.7, -4.6], target: [0, 1.05, 0] },
+  upper: { pos: [2.0, 1.8, 4.8], target: [0, 1.2, 0] },
+  high: { pos: [2.0, 3.0, 4.0], target: [0, 1.3, 0] },
+  highBack: { pos: [-2.2, 3.0, -3.8], target: [0, 1.3, 0] },
+  press: { pos: [0.7, 1.75, 5.9], target: [0, 1.3, 0] },
+  rdl: { pos: [4.4, 1.45, 3.4], target: [0, 0.95, 0] },
+  upperSide: { pos: [4.3, 1.8, 2.4], target: [0, 1.15, 0] },
+  front: { pos: [0.5, 1.4, 5.4], target: [0, 1.05, 0] },
+};
+
+// ---------- 바벨 백스쿼트 ----------
+const squatFeet = {
+  footL: [0.18, 0.08, 0], footR: [-0.18, 0.08, 0], footYawL: 20, footYawR: -20,
+  kneePoleL: [0.35, 0, 1], kneePoleR: [-0.35, 0, 1],
+};
+const squatHands = hands('chest', [0.42, 0.18, -0.085], [0.5, -1, -0.35]);
+const SQ_UP = { root: [0, 0.965, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-3, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] };
+const SQ_DOWN = { root: [0, 0.53, -0.2], pelvis: [33, 0, 0], spine: [8, 0, 0], chest: [3, 0, 0], neck: [-14, 0, 0], head: [-14, 0, 0] };
+
+const squat = {
+  id: 'back-squat',
+  title: 'BACK SQUAT',
+  subtitle: 'BASICS',
+  prop: { type: 'barbell' },
+  base: { ...squatFeet, ...squatHands },
+  introCamera: { pos: [3.0, 1.7, 4.6], target: [0, 1.05, 0] },
+  steps: [
+    {
+      title: 'BRACE',
+      sub: '바는 승모근 위, 숨 들이쉬고 복압',
+      camera: CAM.front34,
+      keys: [{ t: 0, ...SQ_UP }, { t: 1.6, ...SQ_UP, chest: [-5, 0, 0] }],
+      markers: [
+        { type: 'ring', at: 'footL', r: 0.1, label: 'FULL FOOT' },
+        { type: 'ring', at: 'footR', r: 0.1, delay: 0.15 },
+        { type: 'ring', at: 'pelvis', floor: false, r: 0.3, ellipse: 0.8, dy: 0.12, label: 'BRACE', labelColor: 'red', labelOffset: [-0.45, 0.02, 0.1], delay: 0.3 },
+      ],
+    },
+    {
+      title: 'HIPS BACK',
+      sub: '엉덩이를 뒤로, 무릎은 발끝 방향으로',
+      camera: CAM.side34,
+      keys: [{ t: 0, ...SQ_UP }, { t: 2.1, ...SQ_DOWN }],
+      hold: 0.6,
+      markers: [
+        { type: 'trail', at: 'pelvis', label: 'HIP PATH', labelColor: 'red', labelOffset: [0, -0.12, 0.25] },
+        { type: 'line', from: 'kneeL', to: 'toeL', label: 'KNEE → TOE', labelOffset: [0, 0.08, 0.1], delay: 0.8 },
+      ],
+    },
+    {
+      title: 'DRIVE UP',
+      sub: '발 전체로 바닥을 밀며 일어서기',
+      camera: CAM.front34Low,
+      keys: [{ t: 0, ...SQ_DOWN }, { t: 1.5, ...SQ_UP, ease: 'out' }],
+      markers: [
+        { type: 'path', pts: [[0.55, 0.45, 0.1], [0.55, 1.05, 0.1]], label: 'DRIVE', labelColor: 'red', labelAt: 'start', labelOffset: [0, -0.07, 0] },
+        { type: 'ring', at: 'footL', r: 0.1 },
+        { type: 'ring', at: 'footR', r: 0.1 },
+      ],
+    },
+  ],
+};
+
+
+// ---------- 루마니안 데드리프트 ----------
+const rdlHands = hands('hang', [0.035, -0.54, 0.05], [0.2, 0, -1]);
+const RDL_UP = { root: [0, 0.965, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], ...rdlHands };
+const RDL_DOWN = {
+  root: [0, 0.93, -0.17], pelvis: [56, 0, 0], spine: [6, 0, 0], chest: [2, 0, 0], neck: [-16, 0, 0], head: [-14, 0, 0],
+  ...hands('hang', [0.035, -0.45, -0.3], [0.2, 0, -1]),
+};
+const rdl = {
+  id: 'romanian-deadlift',
+  title: 'ROMANIAN',
+  subtitle: 'DEADLIFT',
+  prop: { type: 'barbell' },
+  base: { footL: [0.12, 0.08, 0], footR: [-0.12, 0.08, 0], footYawL: 6, footYawR: -6, ...rdlHands },
+  introCamera: { pos: [3.4, 1.6, 4.4], target: [0, 1.0, 0] },
+  steps: [
+    {
+      title: 'SOFT KNEES',
+      sub: '무릎은 살짝만, 가슴은 펴고',
+      camera: CAM.front34,
+      keys: [{ t: 0, ...RDL_UP }, { t: 1.4, ...RDL_UP, root: [0, 0.95, 0] }],
+      markers: [
+        { type: 'ring', at: 'kneeL', floor: false, r: 0.085, label: 'SOFT', labelColor: 'red', labelOffset: [0.2, 0, 0] },
+        { type: 'ring', at: 'kneeR', floor: false, r: 0.085, delay: 0.15 },
+      ],
+    },
+    {
+      title: 'HINGE',
+      sub: '엉덩이를 뒤로 밀며 바는 다리에 붙여서',
+      camera: CAM.rdl,
+      keys: [{ t: 0, ...RDL_UP, root: [0, 0.95, 0] }, { t: 2.2, ...RDL_DOWN }],
+      hold: 0.7,
+      markers: [
+        { type: 'trail', at: 'handL', label: 'BAR CLOSE', labelColor: 'red', labelOffset: [0, -0.02, 0.32] },
+        { type: 'path', pts: [[0.3, 0.98, 0.05], [0.3, 0.98, -0.2], [0.3, 0.96, -0.35]], label: 'HIPS BACK', labelAt: 'start', labelOffset: [0, 0.09, 0.12], delay: 0.3 },
+      ],
+    },
+    {
+      title: 'SQUEEZE UP',
+      sub: '엉덩이를 앞으로 밀며 일어서기',
+      camera: CAM.side34,
+      keys: [{ t: 0, ...RDL_DOWN }, { t: 1.6, ...RDL_UP, ease: 'out' }],
+      markers: [
+        { type: 'ring', at: 'pelvis', floor: false, r: 0.3, ellipse: 0.8, spin: 0, label: 'GLUTES', labelColor: 'red', labelOffset: [0.45, 0, 0] },
+      ],
+    },
+  ],
+};
+
+// ---------- 덤벨 숄더 프레스 ----------
+const PRESS_DOWN = hands('chest', [0.27, 0.19, 0.05], [1, -1, 0.15]);
+const PRESS_UP = hands('chest', [0.16, 0.71, 0.03], [1, -0.3, 0]);
+const press = {
+  id: 'db-shoulder-press',
+  title: 'DUMBBELL',
+  subtitle: 'SHOULDER PRESS',
+  prop: { type: 'dumbbells', axis: [1, 0, 0] },
+  base: { ...PRESS_DOWN },
+  introCamera: { pos: [2.6, 1.9, 4.6], target: [0, 1.25, 0] },
+  steps: [
+    {
+      title: 'RACK',
+      sub: '덤벨은 어깨 옆, 팔꿈치는 손목 아래',
+      camera: CAM.upper,
+      keys: [{ t: 0, ...PRESS_DOWN }, { t: 1.4, ...PRESS_DOWN, chest: [-2, 0, 0] }],
+      markers: [
+        { type: 'line', from: 'handL', to: [0.45, 1.36, 0.05], fromDot: true, label: 'WRIST OVER ELBOW', labelOffset: [0, -0.06, 0] },
+      ],
+    },
+    {
+      title: 'PRESS',
+      sub: '머리 위로 곧게, 갈비뼈는 내리고',
+      tag: 'STRAIGHT UP',
+      camera: CAM.press,
+      keys: [{ t: 0, ...PRESS_DOWN }, { t: 1.3, ...PRESS_UP, ease: 'out' }],
+      hold: 0.5,
+      markers: [
+        { type: 'trail', at: 'handL', label: 'PATH', labelColor: 'red', labelOffset: [0.25, -0.15, 0] },
+        { type: 'trail', at: 'handR' },
+      ],
+    },
+    {
+      title: 'LOWER',
+      sub: '2초 동안 천천히 내리기',
+      camera: CAM.upperSide,
+      keys: [{ t: 0, ...PRESS_UP }, { t: 2.0, ...PRESS_DOWN, ease: 'inOut' }],
+      markers: [
+        { type: 'ring', at: 'pelvis', floor: false, r: 0.3, ellipse: 0.8, dy: 0.15, label: 'CORE TIGHT', labelColor: 'red', labelOffset: [0.5, 0, 0] },
+      ],
+    },
+  ],
+};
+
+// ---------- 원판 헤일로 (그래플러) ----------
+function haloKeys(dir, dur) {
+  const keys = [];
+  const n = 12;
+  for (let i = 0; i <= n; i++) {
+    const th = dir * (i / n) * Math.PI * 2;
+    const c = [Math.sin(th) * 0.3, 0.3 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
+    const pL = [c[0] + 0.17, c[1], c[2]];
+    const pR = [c[0] - 0.17, c[1], c[2]];
+    keys.push({
+      t: (i / n) * dur,
+      ease: 'linear',
+      chest: [0, Math.sin(th) * -6, 0],
+      head: [Math.cos(th) * 4, 0, 0],
+      handL: { space: 'chest', p: pL, pole: [0.8, -0.6, 0.6] },
+      handR: { space: 'chest', p: pR, pole: [-0.8, -0.6, 0.6] },
+    });
+  }
+  return keys;
+}
+const halo = {
+  id: 'plate-halo',
+  title: 'PLATE HALO',
+  subtitle: 'NECK & SHOULDER',
+  prop: { type: 'plate', normal: [0, 0, 1] },
+  base: { footL: [0.15, 0.08, 0], footR: [-0.15, 0.08, 0] },
+  introCamera: { pos: [2.2, 2.0, 4.0], target: [0, 1.35, 0] },
+  steps: [
+    {
+      title: 'CIRCLE LEFT',
+      sub: '원판을 머리 가까이, 몸통은 고정',
+      tag: 'CLOSE TO HEAD',
+      camera: CAM.high,
+      keys: haloKeys(1, 3.4),
+      hold: 0.2,
+      markers: [
+        { type: 'dot', at: 'head', offset: [0, 0.02, 0.1], size: 0.09, label: 'HEAD STILL', labelOffset: [0.3, 0.12, 0] },
+        { type: 'arc', at: 'head', dy: -0.04, r: 0.42, from: -40, to: 250, ellipse: 0.85, label: 'HALO', labelColor: 'red', labelOffset: [0.08, 0.06, 0], delay: 0.2 },
+      ],
+    },
+    {
+      title: 'CIRCLE RIGHT',
+      sub: '반대 방향, 같은 속도로',
+      camera: CAM.highBack,
+      keys: haloKeys(-1, 3.4),
+      hold: 0.2,
+      markers: [
+        { type: 'arc', at: 'head', dy: -0.04, r: 0.42, from: 40, to: -250, ellipse: 0.85, label: 'HALO', labelColor: 'red', labelOffset: [0, 0.06, 0] },
+        { type: 'ring', at: 'pelvis', floor: false, r: 0.3, ellipse: 0.8, dy: 0.12, label: 'HIPS LOCKED', labelOffset: [-0.5, 0, 0], delay: 0.3 },
+      ],
+    },
+  ],
+};
+
+// ---------- 원판 스티어링 (그래플러 그립/어깨) ----------
+const ST_DOWN = hands('chest', [0.17, -0.37, 0.25], [1, -0.2, -0.2]);
+const ST_UP = hands('chest', [0.17, 0.12, 0.54], [1, -0.4, 0]);
+function steer(phi) {
+  const r = phi * Math.PI / 180;
+  const c = [0, 0.12, 0.54];
+  return {
+    handL: { space: 'chest', p: [c[0] + Math.cos(r) * 0.17, c[1] + Math.sin(r) * 0.17, c[2]], pole: [1, -0.4, 0] },
+    handR: { space: 'chest', p: [c[0] - Math.cos(r) * 0.17, c[1] - Math.sin(r) * 0.17, c[2]], pole: [-1, -0.4, 0] },
+  };
+}
+const steering = {
+  id: 'plate-steering',
+  title: 'PLATE',
+  subtitle: 'STEERING WHEEL',
+  prop: { type: 'plate', normal: [0, 0, 1] },
+  base: { footL: [0.16, 0.08, 0], footR: [-0.16, 0.08, 0], ...ST_DOWN },
+  introCamera: { pos: [2.8, 1.6, 4.4], target: [0, 1.15, 0] },
+  steps: [
+    {
+      title: 'RAISE',
+      sub: '팔을 펴고 어깨 높이까지',
+      camera: CAM.side34,
+      keys: [{ t: 0, ...ST_DOWN }, { t: 1.4, ...ST_UP }],
+      hold: 0.3,
+      markers: [
+        { type: 'trail', at: 'handL', label: 'ARMS LONG', labelColor: 'red', labelOffset: [0, 0.12, 0.1] },
+      ],
+    },
+    {
+      title: 'STEER',
+      sub: '핸들처럼 좌우로 돌리기, 어깨는 내린 채',
+      tag: 'LEFT · RIGHT',
+      camera: CAM.front34,
+      keys: [
+        { t: 0, ...steer(0) }, { t: 0.9, ...steer(50) }, { t: 2.3, ...steer(-50) }, { t: 3.2, ...steer(0) },
+      ],
+      markers: [
+        { type: 'dot', at: 'handL', size: 0.08 },
+        { type: 'dot', at: 'handR', size: 0.08 },
+        { type: 'line', from: 'shoulderL', to: 'shoulderR', label: 'SHOULDERS DOWN', labelAt: 'from', labelOffset: [0.32, 0.06, 0] },
+      ],
+    },
+    {
+      title: 'LOWER',
+      sub: '천천히 내리며 반동 없이',
+      camera: CAM.side,
+      keys: [{ t: 0, ...ST_UP }, { t: 1.6, ...ST_DOWN }],
+      markers: [
+        { type: 'ring', at: 'pelvis', floor: false, r: 0.3, ellipse: 0.8, dy: 0.12, label: 'NO SWING', labelColor: 'red', labelOffset: [0, 0.14, 0.3] },
+      ],
+    },
+  ],
+};
+
+// ---------- 덤벨 컬 ----------
+const CURL_DOWN = hands('chest', [0.23, -0.39, 0.07], [0.15, -0.3, -1]);
+const CURL_UP = hands('chest', [0.2, 0.06, 0.17], [0.15, -0.6, -1]);
+const curl = {
+  id: 'db-curl',
+  title: 'DUMBBELL',
+  subtitle: 'CURL',
+  prop: { type: 'dumbbells', axis: [1, 0, 0] },
+  base: { ...CURL_DOWN },
+  introCamera: { pos: [2.4, 1.6, 4.3], target: [0, 1.1, 0] },
+  steps: [
+    {
+      title: 'CURL',
+      sub: '팔꿈치는 옆구리에 고정',
+      tag: 'ELBOWS PINNED',
+      camera: CAM.side34,
+      keys: [{ t: 0, ...CURL_DOWN }, { t: 1.2, ...CURL_UP, ease: 'out' }],
+      hold: 0.5,
+      markers: [
+        { type: 'trail', at: 'handL', label: 'ARC', labelColor: 'red', labelOffset: [0, 0.05, 0.2] },
+      ],
+    },
+    {
+      title: 'LOWER',
+      sub: '3초 동안 천천히, 끝까지 펴기',
+      camera: CAM.front34,
+      keys: [{ t: 0, ...CURL_UP }, { t: 2.6, ...CURL_DOWN, ease: 'inOut' }],
+      markers: [
+        { type: 'dot', at: 'handL', size: 0.08, label: '3 SEC', labelColor: 'red', labelOffset: [0.15, 0, 0] },
+      ],
+    },
+  ],
+};
+
+export const DEMOS = Object.fromEntries([squat, rdl, press, halo, steering, curl].map((d) => [d.id, d]));
+

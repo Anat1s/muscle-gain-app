@@ -1,0 +1,117 @@
+// 데이터 저장 (폰 브라우저의 localStorage)
+// 스키마를 바꿀 때는 version을 올리고 migrate()에서 이전 데이터를 변환할 것
+import { DEFAULT_ROUTINES } from './data/exercises.js';
+
+const KEY = 'gainlab.v1';
+const VERSION = 1;
+
+function fresh() {
+  return {
+    version: VERSION,
+    profile: {
+      sex: 'male', age: null, heightCm: null, weightKg: null,
+      activity: 1.55, surplus: 350, proteinPerKg: 2.0, goalWeightKg: null,
+    },
+    routines: structuredClone(DEFAULT_ROUTINES),
+    workouts: [], // {id, date, name, routineId, entries:[{exId, sets:[{w, r, done}]}]}
+    meals: [], // {id, date, name, qty, kcal, p, c, f}
+    foods: [], // 내 음식 {id, name, unit, kcal, p, c, f}
+    weights: [], // {date, kg}
+    videos: {}, // exId -> youtube url
+    kcalOverride: null, // 분석 추천으로 조정한 목표 칼로리 (null이면 자동 계산)
+  };
+}
+
+function migrate(data) {
+  const base = fresh();
+  const d = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
+  d.version = VERSION;
+  return d;
+}
+
+let memory = null;
+let storageOk = true;
+
+export function load() {
+  if (memory) return memory;
+  try {
+    const raw = localStorage.getItem(KEY);
+    memory = raw ? migrate(JSON.parse(raw)) : fresh();
+  } catch {
+    storageOk = false;
+    memory = fresh();
+  }
+  return memory;
+}
+
+const listeners = new Set();
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(memory));
+    storageOk = true;
+  } catch {
+    storageOk = false;
+  }
+}
+
+// 상태 변경은 항상 이 함수를 통해서 (저장 + 화면 갱신 알림)
+export function update(fn, { silent = false } = {}) {
+  fn(load());
+  save();
+  if (!silent) listeners.forEach((l) => l());
+}
+
+export function isStorageOk() {
+  return storageOk;
+}
+
+export function exportJSON() {
+  return JSON.stringify(load(), null, 1);
+}
+
+export function importJSON(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== 'object' || !Array.isArray(data.workouts)) throw new Error('백업 파일 형식이 아니에요');
+  memory = migrate(data);
+  save();
+  listeners.forEach((l) => l());
+}
+
+export function resetAll() {
+  memory = fresh();
+  save();
+  listeners.forEach((l) => l());
+}
+
+// 브라우저가 저장공간을 정리할 때 지우지 않도록 요청 (설치된 앱에서 잘 허용됨)
+export async function requestPersist() {
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch { /* 무시 */ }
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export function today() {
+  return dateKey(new Date());
+}
+export function dateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+export function parseDate(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+export function addDays(key, n) {
+  const d = parseDate(key);
+  d.setDate(d.getDate() + n);
+  return dateKey(d);
+}
