@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>Body preview</title>
+<style>body{margin:0;background:#111}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js';
+import { Mannequin } from '../js/demo/mannequin.js';
+import { BASE_POSE } from '../js/demo/engine.js';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 800), H = +(q.get('h') || 900);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true;
+r.setClearColor(0x141518);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = +(q.get('env') || 0.35);
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x101012, 0.25));
+const key = new THREE.SpotLight(0xffffff, 38, 16, 0.5, 0.7, 1.5); key.position.set(1.6, 5.2, 3.0); key.target.position.set(0, 0.9, 0); key.castShadow = true; scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0xffffff, 1.7); rim.position.set(-2.5, 3, -3.5); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0xffe0e0, 0.9); rim2.position.set(3, 1.5, -2.5); scene.add(rim2);
+const mq = new Mannequin(); scene.add(mq.group); mq.apply(BASE_POSE);
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50);
+const a = (+(q.get('a') || 25)) * Math.PI / 180, dist = +(q.get('d') || 4.6), ty = +(q.get('y') || 1.0);
+cam.position.set(Math.sin(a) * dist, ty + 0.25, Math.cos(a) * dist); cam.lookAt(0, ty, 0);
+r.render(scene, cam); window.ready = true;
+</script></body></html>

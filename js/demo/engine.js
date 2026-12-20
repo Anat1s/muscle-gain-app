@@ -4,6 +4,7 @@
 // - 단계(step)마다 키프레임, 카메라, 표시(링/화살표/점선/라벨)를 바꿔 가며 반복 재생
 import * as THREE from 'three';
 import { RoomEnvironment } from '../../vendor/three/addons/RoomEnvironment.js';
+import { Mannequin } from './mannequin.js';
 
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -44,33 +45,6 @@ function floorFadeTexture() {
   return _fade;
 }
 
-const SPHERE = new THREE.SphereGeometry(1, 40, 28);
-
-function smoothProfile(profile, n = 24) {
-  const curve = new THREE.SplineCurve(profile.map(([t, r]) => new THREE.Vector2(r, t)));
-  return curve.getPoints(n);
-}
-function latheGeo(profile) {
-  return new THREE.LatheGeometry(smoothProfile(profile), 36);
-}
-
-// 팔다리 단면 프로필: [길이 비율 0..1, 반지름(m)]
-const PROFILES = {
-  upperArm: [[0, 0.058], [0.2, 0.063], [0.45, 0.06], [0.75, 0.049], [1, 0.042]],
-  forearm: [[0, 0.043], [0.2, 0.05], [0.45, 0.045], [0.75, 0.036], [1, 0.03]],
-  thigh: [[0, 0.094], [0.25, 0.092], [0.6, 0.075], [0.85, 0.06], [1, 0.054]],
-  shin: [[0, 0.05], [0.2, 0.058], [0.4, 0.055], [0.7, 0.04], [1, 0.034]],
-  fist: [[0, 0.03], [0.35, 0.043], [0.75, 0.042], [1, 0.022]],
-  sleeve: [[0, 0.112], [0.25, 0.116], [0.44, 0.113], [0.5, 0.104], [0.52, 0.096]],
-  torso: [[0, 0.128], [0.25, 0.142], [0.55, 0.168], [0.8, 0.172], [0.95, 0.14], [1, 0.09]],
-  abdomen: [[0, 0.14], [0.35, 0.128], [0.7, 0.124], [1, 0.13]],
-  trunks: [[0, 0.152], [0.3, 0.168], [0.7, 0.18], [1, 0.176]],
-};
-
-const LEN = { upperArm: 0.3, forearm: 0.27, thigh: 0.44, shin: 0.43 };
-const SHOULDER = [0.2, 0.15, 0]; // 가슴 노드 기준
-const HIP = [0.095, -0.07, 0]; // 골반 노드 기준
-
 // 기본 자세
 export const BASE_POSE = {
   root: [0, 0.97, 0],
@@ -88,20 +62,12 @@ export const BASE_POSE = {
   footPitchR: 0,
   kneePoleL: [0.25, 0, 1],
   kneePoleR: [-0.25, 0, 1],
-  handL: { space: 'hang', p: [0.03, -0.55, 0.03], pole: [0.3, -0.2, -1] },
-  handR: { space: 'hang', p: [-0.03, -0.55, 0.03], pole: [-0.3, -0.2, -1] },
+  handL: { space: 'hang', p: [0.05, -0.55, 0.03], pole: [0.3, -0.2, -1] },
+  handR: { space: 'hang', p: [-0.05, -0.55, 0.03], pole: [-0.3, -0.2, -1] },
 };
 
 function makeMaterials() {
   return {
-    skin: new THREE.MeshPhysicalMaterial({
-      color: 0x9fa4ab, metalness: 0.42, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.22,
-    }),
-    red: new THREE.MeshPhysicalMaterial({
-      color: 0xa80c14, metalness: 0.1, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.15,
-      sheen: 0.35, sheenColor: new THREE.Color(0xff4040),
-    }),
-    redDark: new THREE.MeshPhysicalMaterial({ color: 0x9e1118, roughness: 0.45, clearcoat: 0.4 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xb8bec6, metalness: 0.95, roughness: 0.25 }),
     rubber: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.1, roughness: 0.55 }),
     plateRed: new THREE.MeshStandardMaterial({ color: 0xb3141b, metalness: 0.2, roughness: 0.45 }),
@@ -109,267 +75,7 @@ function makeMaterials() {
   };
 }
 
-function ell(mat, sx, sy, sz, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(SPHERE, mat);
-  m.scale.set(sx, sy, sz);
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  return m;
-}
-function node(parent, x, y, z) {
-  const o = new THREE.Object3D();
-  o.position.set(x, y, z);
-  o.rotation.order = 'YXZ';
-  parent.add(o);
-  return o;
-}
-function setRot(o, r) {
-  o.rotation.set(r[0] * DEG, r[1] * DEG, r[2] * DEG);
-}
-
-// ---------- 2관절 IK ----------
-const _d = new THREE.Vector3();
-const _n = new THREE.Vector3();
-const _m = new THREE.Vector3();
-function solveIK(a, target, l1, l2, pole, outMid, outEnd) {
-  _d.subVectors(target, a);
-  let dist = _d.length();
-  _n.copy(_d).divideScalar(dist || 1);
-  dist = THREE.MathUtils.clamp(dist, Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-4);
-  const cosA = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist);
-  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-  _m.copy(pole).addScaledVector(_n, -pole.dot(_n));
-  if (_m.lengthSq() < 1e-8) _m.set(0, 0, 1);
-  _m.normalize();
-  outMid.copy(a).addScaledVector(_n, l1 * cosA).addScaledVector(_m, l1 * sinA);
-  outEnd.copy(a).addScaledVector(_n, dist);
-}
-
-const _seg = new THREE.Vector3();
-function placeSeg(mesh, a, b) {
-  _seg.subVectors(b, a);
-  const len = _seg.length();
-  mesh.position.copy(a);
-  mesh.quaternion.setFromUnitVectors(UP, _seg.divideScalar(len || 1));
-  mesh.scale.set(1, len, 1);
-}
-
-// ---------- 마네킹 ----------
-class Mannequin {
-  constructor(mats) {
-    this.mats = mats;
-    const { skin, red, redDark } = mats;
-    this.group = new THREE.Group();
-    this.root = node(this.group, 0, 0, 0);
-    this.pelvis = node(this.root, 0, 0, 0);
-    this.spine = node(this.pelvis, 0, 0.12, 0);
-    this.chest = node(this.spine, 0, 0.22, 0);
-    this.neck = node(this.chest, 0, 0.2, 0);
-    this.head = node(this.neck, 0, 0.1, 0);
-
-    // 골반 + 헐렁한 트렁크
-    const trunks = new THREE.Mesh(latheGeo(PROFILES.trunks), red);
-    trunks.rotation.x = Math.PI; // 위(허리)에서 아래로
-    trunks.scale.set(1, 0.2, 0.8);
-    trunks.position.y = 0.075;
-    trunks.castShadow = true;
-    this.pelvis.add(trunks);
-    this.pelvis.add(ell(red, 0.165, 0.11, 0.135, 0, -0.07, 0)); // 가랑이 덮개
-    this.pelvis.add(ell(red, 0.085, 0.085, 0.07, 0.07, -0.04, -0.075)); // 둔근
-    this.pelvis.add(ell(red, 0.085, 0.085, 0.07, -0.07, -0.04, -0.075));
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.013, 10, 56), redDark);
-    band.rotation.x = Math.PI / 2;
-    band.scale.set(1, 0.8, 1);
-    band.position.y = 0.075;
-    band.castShadow = true;
-    this.pelvis.add(band);
-
-    // 복부 (원통형 + 복근 6개)
-    const abd = new THREE.Mesh(latheGeo(PROFILES.abdomen), skin);
-    abd.scale.set(1, 0.25, 0.72);
-    abd.position.y = -0.06;
-    abd.castShadow = true;
-    this.spine.add(abd);
-    for (let r = 0; r < 3; r++) {
-      for (const sx of [1, -1]) {
-        this.spine.add(ell(skin, 0.033, 0.029, 0.014, sx * 0.036, 0.0 + r * 0.06, 0.08));
-      }
-    }
-    this.spine.add(ell(skin, 0.05, 0.1, 0.06, 0.105, 0.04, 0.02)); // 복사근
-    this.spine.add(ell(skin, 0.05, 0.1, 0.06, -0.105, 0.04, 0.02));
-
-    // 가슴/등 (역삼각형 몸통)
-    const torso = new THREE.Mesh(latheGeo(PROFILES.torso), skin);
-    torso.scale.set(1.08, 0.27, 0.7);
-    torso.position.y = -0.06;
-    torso.castShadow = true;
-    this.chest.add(torso);
-    for (const sx of [1, -1]) {
-      const pec = ell(skin, 0.088, 0.058, 0.032, sx * 0.075, 0.105, 0.088);
-      pec.rotation.z = sx * 0.12;
-      pec.rotation.y = sx * 0.25;
-      const lat = ell(skin, 0.06, 0.13, 0.08, sx * 0.14, 0.04, -0.03); // 광배
-      lat.rotation.z = sx * -0.25;
-      const trap = ell(skin, 0.1, 0.042, 0.065, sx * 0.09, 0.185, -0.025); // 승모
-      trap.rotation.z = sx * -0.42;
-      const delt = ell(skin, 0.068, 0.088, 0.072, sx * (SHOULDER[0] + 0.008), SHOULDER[1] - 0.02, 0); // 삼각근
-      delt.rotation.z = sx * 0.2;
-      this.chest.add(pec, lat, trap, delt);
-    }
-    this.chest.add(ell(skin, 0.12, 0.1, 0.06, 0, 0.12, -0.06)); // 상부 등
-
-    // 목/머리 (얼굴 없는 마네킹)
-    const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.13, 24), skin);
-    neckMesh.position.y = 0.035;
-    neckMesh.castShadow = true;
-    this.neck.add(neckMesh);
-    this.head.add(ell(skin, 0.09, 0.118, 0.104, 0, 0.1, 0.008));
-    this.head.add(ell(skin, 0.07, 0.055, 0.078, 0, 0.035, 0.03)); // 턱
-
-    // 팔다리 (월드 좌표로 배치)
-    this.limbs = new THREE.Group();
-    this.group.add(this.limbs);
-    const geo = {
-      upperArm: latheGeo(PROFILES.upperArm),
-      forearm: latheGeo(PROFILES.forearm),
-      thigh: latheGeo(PROFILES.thigh),
-      shin: latheGeo(PROFILES.shin),
-      fist: latheGeo(PROFILES.fist),
-      sleeve: latheGeo(PROFILES.sleeve),
-    };
-    const mk = (g, mat = skin) => {
-      const m = new THREE.Mesh(g, mat);
-      m.castShadow = true;
-      this.limbs.add(m);
-      return m;
-    };
-    const joint = (r) => {
-      const m = new THREE.Mesh(SPHERE, skin);
-      m.scale.setScalar(r);
-      m.castShadow = true;
-      this.limbs.add(m);
-      return m;
-    };
-    this.parts = {};
-    for (const s of ['L', 'R']) {
-      this.parts[s] = {
-        upperArm: mk(geo.upperArm),
-        forearm: mk(geo.forearm),
-        fist: mk(geo.fist),
-        thigh: mk(geo.thigh),
-        sleeve: mk(geo.sleeve, red),
-        shin: mk(geo.shin),
-        elbow: joint(0.043),
-        wrist: joint(0.031),
-        knee: joint(0.054),
-        ankle: joint(0.036),
-        foot: this.makeFoot(),
-      };
-    }
-
-    // 추적용 포인트
-    this.pts = {
-      head: new THREE.Vector3(), headTop: new THREE.Vector3(), chest: new THREE.Vector3(),
-      pelvis: new THREE.Vector3(), handL: new THREE.Vector3(), handR: new THREE.Vector3(),
-      footL: new THREE.Vector3(), footR: new THREE.Vector3(), kneeL: new THREE.Vector3(),
-      kneeR: new THREE.Vector3(), shoulderL: new THREE.Vector3(), shoulderR: new THREE.Vector3(),
-      toeL: new THREE.Vector3(), toeR: new THREE.Vector3(),
-    };
-    this._v = {
-      sh: new THREE.Vector3(), el: new THREE.Vector3(), wr: new THREE.Vector3(), tgt: new THREE.Vector3(),
-      pole: new THREE.Vector3(), hip: new THREE.Vector3(), kn: new THREE.Vector3(), an: new THREE.Vector3(),
-      dir: new THREE.Vector3(), tip: new THREE.Vector3(),
-    };
-    this.yawQ = new THREE.Quaternion();
-  }
-
-  makeFoot() {
-    const g = new THREE.Group();
-    g.rotation.order = 'YXZ';
-    const capGeo = new THREE.CapsuleGeometry(0.045, 0.16, 8, 20);
-    capGeo.rotateX(Math.PI / 2);
-    const foot = new THREE.Mesh(capGeo, this.mats.skin);
-    foot.scale.set(1.08, 0.74, 1);
-    foot.position.set(0, -0.046, 0.07);
-    foot.castShadow = true;
-    const heel = ell(this.mats.skin, 0.045, 0.045, 0.055, 0, -0.04, -0.03);
-    const ball = ell(this.mats.skin, 0.052, 0.03, 0.06, 0.004, -0.058, 0.15);
-    const instep = ell(this.mats.skin, 0.042, 0.035, 0.08, 0, -0.03, 0.04);
-    g.add(foot, heel, ball, instep);
-    this.limbs.add(g);
-    return g;
-  }
-
-  apply(pose) {
-    const v = this._v;
-    this.root.position.fromArray(pose.root);
-    this.root.rotation.y = pose.yaw * DEG;
-    this.yawQ.setFromAxisAngle(UP, pose.yaw * DEG);
-    setRot(this.pelvis, pose.pelvis);
-    setRot(this.spine, pose.spine);
-    setRot(this.chest, pose.chest);
-    setRot(this.neck, pose.neck);
-    setRot(this.head, pose.head);
-    this.group.updateMatrixWorld(true);
-
-    this.head.localToWorld(this.pts.head.set(0, 0.1, 0.01));
-    this.head.localToWorld(this.pts.headTop.set(0, 0.22, 0.01));
-    this.chest.localToWorld(this.pts.chest.set(0, 0.08, 0));
-    this.pelvis.localToWorld(this.pts.pelvis.set(0, 0, 0));
-
-    for (const s of ['L', 'R']) {
-      const sign = s === 'L' ? 1 : -1;
-      const P = this.parts[s];
-      // 팔
-      this.chest.localToWorld(v.sh.set(SHOULDER[0] * sign, SHOULDER[1], SHOULDER[2]));
-      this.pts['shoulder' + s].copy(v.sh);
-      const h = pose['hand' + s];
-      this.resolveHand(h, v.sh, v.tgt);
-      this.resolvePole(h, sign, v.pole);
-      solveIK(v.sh, v.tgt, LEN.upperArm, LEN.forearm, v.pole, v.el, v.wr);
-      placeSeg(P.upperArm, v.sh, v.el);
-      placeSeg(P.forearm, v.el, v.wr);
-      P.elbow.position.copy(v.el);
-      P.wrist.position.copy(v.wr);
-      v.dir.subVectors(v.wr, v.el).normalize();
-      v.tip.copy(v.wr).addScaledVector(v.dir, 0.085);
-      placeSeg(P.fist, v.wr, v.tip);
-      this.pts['hand' + s].copy(v.wr).addScaledVector(v.dir, 0.045);
-
-      // 다리
-      this.pelvis.localToWorld(v.hip.set(HIP[0] * sign, HIP[1], HIP[2]));
-      v.tgt.fromArray(pose['foot' + s]);
-      v.pole.fromArray(pose['kneePole' + s]).applyQuaternion(this.yawQ);
-      solveIK(v.hip, v.tgt, LEN.thigh, LEN.shin, v.pole, v.kn, v.an);
-      placeSeg(P.thigh, v.hip, v.kn);
-      placeSeg(P.sleeve, v.hip, v.kn);
-      placeSeg(P.shin, v.kn, v.an);
-      P.knee.position.copy(v.kn);
-      P.ankle.position.copy(v.an);
-      P.foot.position.copy(v.an);
-      P.foot.rotation.set(pose['footPitch' + s] * DEG, (pose.yaw + pose['footYaw' + s]) * DEG, 0);
-      this.pts['knee' + s].copy(v.kn);
-      this.pts['foot' + s].set(v.an.x, 0, v.an.z);
-      P.foot.updateMatrixWorld();
-      P.foot.localToWorld(this.pts['toe' + s].set(0, -0.08, 0.2));
-      this.pts['toe' + s].y = 0;
-    }
-  }
-
-  resolveHand(h, shoulder, out) {
-    const p = h.p;
-    if (h.space === 'chest') return this.chest.localToWorld(out.set(p[0], p[1], p[2]));
-    if (h.space === 'hang') return out.set(p[0], p[1], p[2]).applyQuaternion(this.yawQ).add(shoulder);
-    return out.set(p[0], p[1], p[2]);
-  }
-
-  resolvePole(h, sign, out) {
-    const p = h.pole || [0.3 * sign, -0.2, -1];
-    out.set(p[0], p[1], p[2]);
-    if (h.space === 'chest') return out.transformDirection(this.chest.matrixWorld);
-    return out.applyQuaternion(this.yawQ).normalize();
-  }
-}
+const SPHERE = new THREE.SphereGeometry(1, 16, 12);
 
 // ---------- 소품 (바벨/덤벨/원판) ----------
 function makeProp(type, mats) {
@@ -793,7 +499,7 @@ export class DemoPlayer {
     scene.environmentIntensity = 0.4;
 
     scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x101012, 0.35));
-    const key = new THREE.SpotLight(0xffffff, 70, 16, 0.5, 0.7, 1.5);
+    const key = new THREE.SpotLight(0xffffff, 38, 16, 0.5, 0.7, 1.5);
     key.position.set(1.6, 5.2, 3.0);
     key.target.position.set(0, 0.9, 0);
     key.castShadow = true;
@@ -801,10 +507,10 @@ export class DemoPlayer {
     key.shadow.bias = -0.0004;
     key.shadow.radius = 6;
     scene.add(key, key.target);
-    const rim = new THREE.DirectionalLight(0xffffff, 2.6);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.7);
     rim.position.set(-2.5, 3, -3.5);
     scene.add(rim);
-    const rim2 = new THREE.DirectionalLight(0xffe0e0, 1.4);
+    const rim2 = new THREE.DirectionalLight(0xffe0e0, 0.9);
     rim2.position.set(3, 1.5, -2.5);
     scene.add(rim2);
 
@@ -819,7 +525,7 @@ export class DemoPlayer {
     scene.add(floor);
 
     this.mats = makeMaterials();
-    this.mq = new Mannequin(this.mats);
+    this.mq = new Mannequin();
     scene.add(this.mq.group);
     this.props = new Props(demo.prop, this.mats, scene);
 
@@ -1014,9 +720,10 @@ export class DemoPlayer {
     document.removeEventListener('visibilitychange', this.onVis);
     this.markers.forEach((m) => m.dispose());
     this.scene.traverse((o) => {
-      if (o.geometry && o.geometry !== SPHERE) o.geometry.dispose();
+      if (o.geometry && o.geometry !== SPHERE && !o.isSkinnedMesh) o.geometry.dispose();
     });
     Object.values(this.mats).forEach((m) => m.dispose());
+    this.mq.dispose();
     this.envTex.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();
