@@ -105,6 +105,20 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
 .plan-meal small { color: var(--muted); font-size: 12.5px; text-align: right; white-space: nowrap; }
 .plan-meal b { word-break: keep-all; }
 .plan-meal .row .btn { flex: 1; }
+.gstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.gstat { background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+.gstat span, .gstat small { display: block; color: var(--muted); font-size: 12.5px; word-break: keep-all; }
+.gstat b { display: block; font-size: 20px; margin: 2px 0; }
+.gbar { margin-bottom: 6px; }
+.card h3 { margin: 14px 0 6px; font-size: 14px; }
+.wtable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.wtable th { color: var(--muted); font-weight: 500; font-size: 12px; text-align: right; padding: 4px 0; }
+.wtable td { text-align: right; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+.wtable th:first-child, .wtable td:first-child { text-align: left; }
+.wtable small { color: var(--muted); }
+.judge.good { color: var(--ok); }
+.judge.slow { color: var(--warn); }
+.judge.fast { color: #ff6b70; }
 .list { display: flex; flex-direction: column; gap: 2px; }
 .item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

@@ -10,7 +10,7 @@ import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/ro
 import { getKey, setKey, shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
 import {
   ACTIVITY, targets, dayTotals, analyze, weightSeries, recentIntake, weeklyVolume, muscleSets,
-  exerciseHistory, currentWeight, profileReady, e1rm,
+  exerciseHistory, currentWeight, profileReady, e1rm, gainPlan, weeklyWeights,
 } from './analysis.js';
 import { lineChart, barChart } from './charts.js';
 import { DEMOS } from './demo/demos.js';
@@ -490,6 +490,52 @@ function readReply(text) {
 }
 
 // 분석
+// 분석 탭: 증량 계획 (입력 → 칼로리·주당 증가량·목표 시기)
+let planEdit = false;
+function gainCard(s) {
+  const p = s.profile;
+  const g = gainPlan(s);
+  const num = (name, label, v, extra = '') => `<label class="field grow"><span>${label}</span><input name="${name}" type="number" step="0.1" inputmode="decimal" value="${v ?? ''}" ${extra}></label>`;
+  const form = `<form data-form="gain-profile" class="stack">
+      <div class="chips"><label class="chip radio"><input type="radio" name="sex" value="male" ${p.sex === 'male' ? 'checked' : ''}>남성</label><label class="chip radio"><input type="radio" name="sex" value="female" ${p.sex === 'female' ? 'checked' : ''}>여성</label></div>
+      <div class="row">${num('age', '나이', p.age, 'required')}${num('heightCm', '키 cm', p.heightCm, 'required')}</div>
+      <div class="row">${num('weightKg', '현재 체중 kg', currentWeight(s), 'required')}${num('goalWeightKg', '목표 체중 kg', p.goalWeightKg, 'required')}</div>
+      <label class="field"><span>활동량</span><select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${p.activity === a.v ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
+      <button class="btn red block">계산하기</button>
+    </form>`;
+  if (!g) return `<section class="card"><h2>증량 계획</h2><p class="muted">입력하면 하루 칼로리와 주당 증량을 계산해요.</p>${form}</section>`;
+  const stat = (label, value, sub) => `<div class="gstat"><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
+  const goalText = !g.goal ? '목표 체중을 입력해 주세요'
+    : g.left <= 0 ? '목표 체중에 도달했어요'
+      : g.weeks ? `${fmtDate(g.doneDate)}쯤` : '칼로리를 더 올려야 늘어요';
+  return `<section class="card">
+      <div class="card-h"><h2>증량 계획</h2><button class="link" data-act="gain-edit">${planEdit ? '닫기' : '정보 수정'}</button></div>
+      ${planEdit ? form : ''}
+      <div class="gstats">
+        ${stat('하루 칼로리', `${g.tg.kcal}kcal`, `유지 ${g.tg.tdee} ${g.surplus >= 0 ? '+' : ''}${g.surplus}`)}
+        ${stat('주당 증량', `${g.perWeek.toFixed(2)}kg`, `한 달 약 ${(g.perWeek * 30 / 7).toFixed(1)}kg`)}
+        ${stat('목표까지', g.weeks ? `약 ${g.weeks}주` : g.goal && g.left <= 0 ? '달성' : '-', goalText)}
+        ${stat('BMI', g.bmiNow.v.toFixed(1), `${g.bmiNow.label}${g.bmiGoal ? ` → 목표 ${g.bmiGoal.v.toFixed(1)}` : ''}`)}
+      </div>
+      ${g.progress != null ? `<p class="muted small">시작 ${fmt1(g.start)}kg → 지금 ${fmt1(g.tg.weight)}kg → 목표 ${fmt1(g.goal)}kg (${Math.round(g.progress * 100)}%)</p><div class="mbar gbar"><i class="ok" style="width:${g.progress * 100}%"></i></div>` : ''}
+      <h3>예상 일정표</h3>
+      <table class="wtable"><thead><tr><th>시점</th><th>날짜</th><th>예상 체중</th><th>하루 kcal</th></tr></thead><tbody>
+        ${g.rows.map((r) => `<tr><td>${r.week ? `${r.week}주 뒤` : '지금'}</td><td>${shortDate(r.date)}</td><td>${r.kg.toFixed(1)}kg</td><td>${r.kcal}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="hint">예상은 잉여 7,700kcal ≈ 1kg으로 잡은 대략값이에요. 사람마다 달라서 아래 실제 기록을 보고 조정하세요. BMI는 근육이 많으면 높게 나와요.</p>
+    </section>`;
+}
+function weightTable(s) {
+  const rows = weeklyWeights(s);
+  const judge = { slow: '느림', good: '적정', fast: '빠름' };
+  return `<section class="card">
+      <h2>체중 분석표</h2>
+      ${rows.length ? `<table class="wtable"><thead><tr><th>주 시작</th><th>평균 체중</th><th>주당 변화</th><th>판정</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${shortDate(r.week)} <small>${r.n}회</small></td><td>${r.avg.toFixed(1)}kg</td><td>${r.diff == null ? '-' : `${r.diff >= 0 ? '+' : ''}${r.diff.toFixed(2)}kg`}</td><td>${r.judge ? `<span class="judge ${r.judge}">${judge[r.judge]}</span>` : '-'}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="legend">적정: 주당 체중의 0.25~0.75% 증가</p>` : '<p class="muted">체중을 기록하면 주별 표가 만들어져요.</p>'}
+    </section>`;
+}
 views.stats = () => {
   const s = load();
   const an = analyze(s);
@@ -507,8 +553,8 @@ views.stats = () => {
       <h2>${esc(an.title)}</h2>
       <p>${esc(an.text)}</p>
       ${an.delta && tg ? `<button class="btn red block" data-act="apply-delta" data-d="${an.delta}">목표를 ${tg.kcal + an.delta}kcal로 바꾸기</button>` : ''}
-      ${an.level === 'setup' ? '<a class="btn red block" href="#/settings">프로필 입력</a>' : ''}
     </section>
+    ${gainCard(s)}
     <section class="card">
       <div class="card-h"><h2>체중 (60일)</h2>${an.rate ? `<span class="pill">${an.rate.kgPerWeek >= 0 ? '+' : ''}${an.rate.kgPerWeek.toFixed(2)}kg/주</span>` : ''}</div>
       ${lineChart({
@@ -524,6 +570,7 @@ views.stats = () => {
         <button class="btn red">기록</button>
       </form>
     </section>
+    ${weightTable(s)}
     <section class="card">
       <div class="card-h"><h2>칼로리 (최근 14일)</h2>${intake.logged ? `<span class="pill">평균 ${Math.round(intake.avgKcal)}</span>` : ''}</div>
       ${barChart({ bars: intake.days.map((d, i) => ({ label: i % 3 === 0 ? shortDate(d.date) : '', value: d.kcal, color: tg && d.kcal >= tg.kcal * 0.95 ? 'var(--red)' : 'rgba(255,60,66,.5)' })), target: tg?.kcal })}
@@ -813,6 +860,7 @@ const actions = {
     dietDate = d > today() ? today() : d;
     render();
   },
+  'gain-edit': () => { planEdit = !planEdit; render({ keepScroll: true }); },
   'plan-toggle': () => { planOpen = !planOpen; render({ keepScroll: true }); },
   'plan-next': (el) => { planShift[el.dataset.v] = (planShift[el.dataset.v] || 0) + 1; render({ keepScroll: true }); },
   'plan-add': (el) => {
@@ -911,6 +959,22 @@ const forms = {
     dietTab = 'preset';
     render({ keepScroll: true });
     toast('내 음식으로 등록했어요');
+  },
+  'gain-profile': (f) => {
+    const fd = new FormData(f);
+    const v = (k) => parseFloat(fd.get(k));
+    const [age, heightCm, kg, goal] = [v('age'), v('heightCm'), v('weightKg'), v('goalWeightKg')];
+    if (!(age >= 10 && age <= 100 && heightCm >= 100 && heightCm <= 250 && kg > 20 && kg < 300 && goal > 20 && goal < 300)) return toast('입력한 값을 확인해 주세요');
+    planEdit = false;
+    update((s) => {
+      const changed = currentWeight(s) !== kg;
+      Object.assign(s.profile, { sex: fd.get('sex') || 'male', age: Math.round(age), heightCm, weightKg: kg, goalWeightKg: goal, activity: v('activity') });
+      if (changed || !s.weights.length) {
+        s.weights = s.weights.filter((w) => w.date !== today());
+        s.weights.push({ date: today(), kg });
+      }
+    });
+    toast('계산했어요');
   },
   profile: (f) => {
     const fd = new FormData(f);

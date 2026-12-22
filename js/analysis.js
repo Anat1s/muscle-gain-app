@@ -203,3 +203,66 @@ export function exerciseHistory(state, exId, limit = 6) {
       return { date: wo.date, sets, best, e1rm: e1rm(best.w, best.r) };
     });
 }
+
+// 체지방·근육 1kg 증가에 필요한 잉여 열량 (대략값)
+export const KCAL_PER_KG = 7700;
+
+export function bmi(kg, heightCm) {
+  const v = kg / (heightCm / 100) ** 2;
+  // 대한비만학회 기준
+  const label = v < 18.5 ? '저체중' : v < 23 ? '정상' : v < 25 ? '과체중' : '비만';
+  return { v, label };
+}
+
+// 증량 계획: 하루 칼로리, 주당 예상 증가량, 목표까지 걸리는 기간, 4주 간격 일정표
+export function gainPlan(state) {
+  const tg = targets(state);
+  if (!tg) return null;
+  const p = state.profile;
+  const w = tg.weight;
+  const surplus = tg.kcal - tg.tdee;
+  const perWeek = Math.max(0, (surplus * 7) / KCAL_PER_KG);
+  const goal = p.goalWeightKg || null;
+  const left = goal ? goal - w : null;
+  const weeks = left > 0 && perWeek > 0 ? Math.ceil(left / perWeek - 1e-9) : null;
+  const rows = [];
+  const end = weeks ?? 12;
+  const step = Math.max(4, Math.ceil(end / 32) * 4); // 표는 8줄 안팎
+  for (let n = 0; ; n = Math.min(end, n + step)) {
+    const kg = weeks ? Math.min(goal, w + perWeek * n) : w + perWeek * n;
+    // 체중이 늘면 유지 칼로리도 올라감
+    const kcal = Math.round((bmr(p, kg) * p.activity + surplus) / 10) * 10;
+    rows.push({ week: n, date: addDays(today(), n * 7), kg, kcal });
+    if (n >= end) break;
+  }
+  const first = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))[0];
+  const start = first ? first.kg : w;
+  const progress = goal && goal > start ? Math.min(1, Math.max(0, (w - start) / (goal - start))) : null;
+  return {
+    tg, surplus, perWeek, goal, left, weeks, rows, start, progress,
+    doneDate: weeks ? addDays(today(), weeks * 7) : null,
+    bmiNow: bmi(w, p.heightCm), bmiGoal: goal ? bmi(goal, p.heightCm) : null,
+  };
+}
+
+// 체중 분석표: 주별 평균과 직전 기록 주 대비 변화 (최근 8주)
+export function weeklyWeights(state, count = 8) {
+  const by = new Map();
+  for (const w of state.weights) {
+    const k = weekStart(w.date);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(w.kg);
+  }
+  const weeks = [...by.keys()].sort().map((week) => {
+    const list = by.get(week);
+    return { week, n: list.length, avg: list.reduce((a, b) => a + b, 0) / list.length };
+  });
+  return weeks.map((r, i) => {
+    const prev = weeks[i - 1];
+    if (!prev) return { ...r, diff: null, judge: null };
+    const gap = Math.round((parseDate(r.week) - parseDate(prev.week)) / (7 * 86400000));
+    const diff = (r.avg - prev.avg) / gap;
+    const judge = diff < prev.avg * RATE_BAND[0] ? 'slow' : diff > prev.avg * RATE_BAND[1] * 1.5 ? 'fast' : 'good';
+    return { ...r, diff, judge };
+  }).slice(-count).reverse();
+}
