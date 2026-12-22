@@ -132,7 +132,7 @@ const rdl = {
 
 // ---------- 덤벨 숄더 프레스 ----------
 const PRESS_DOWN = hands('chest', [0.31, 0.235, 0.075], [1, -1, 0.15]);
-const PRESS_UP = hands('chest', [0.205, 0.8, 0.03], [1, -0.3, 0]);
+const PRESS_UP = hands('chest', [0.215, 0.845, 0.03], [1, -0.3, 0]);
 const press = {
   id: 'db-shoulder-press',
   grip: { hand: 'bar', thumb: [-1, 0, 0], extend: 8 },
@@ -181,7 +181,7 @@ function haloKeys(dir, dur) {
   const n = 12;
   for (let i = 0; i <= n; i++) {
     const th = dir * (i / n) * Math.PI * 2;
-    const c = [Math.sin(th) * 0.34, 0.405 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
+    const c = [Math.sin(th) * 0.35, 0.43 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
     const pL = [c[0] + 0.17, c[1], c[2]];
     const pR = [c[0] - 0.17, c[1], c[2]];
     keys.push({

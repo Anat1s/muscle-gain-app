@@ -62,8 +62,6 @@ for sd in 'LR':
     isarm=arm>1e-5
     for n in CEN: R[:,ni[n]]*=np.where(isarm,keep,1)
     R[:,ni['clav'+sd]]+=C('clav',sd)*np.where(isarm,keep,1); R[:,ni['shH'+sd]]+=half
-    # 겨드랑이: 절반 회전 뼈를 따라가면 팔을 들 때 바깥으로 뾰족해지므로 몸통과 팔이 직접 나눠 끎
-    mv=half*.85*ss(.010,.050,-((P-S)@Ao)); R[:,ni['shH'+sd]]-=mv; R[:,ni['chest']]+=mv*.5; R[:,ni['uaS'+sd]]+=mv*.5
     # 팔 안쪽 분배
     ua=C('ua',sd); rest=np.maximum(arm-ua,0); e=np.where(arm>1e-6,rest/np.maximum(arm,1e-6),0)  # 0=위팔 1=아래팔쪽
     up=np.clip(1-2*e,0,1); eh=1-np.abs(2*e-1); lo=np.clip(2*e-1,0,1); tw=ss(.03,.20,s)
@@ -121,10 +119,18 @@ prims=[]
 for V_,N_,A_,T_,RR,mat in ((M['V'],M['N'],M['A'],M['T'],RB,0),(SV,M['SN'],M['SA'],ST,RS,1)):
     p=np.zeros((len(V_),4),np.int16); p[:,:3]=np.round((V_-c)/sc_*32767); n=np.zeros((len(V_),4),np.int8); n[:,:3]=np.round(N_/np.linalg.norm(N_,axis=1)[:,None]*127); col=np.full((len(V_),4),255,np.uint8); col[:,:3]=np.round(np.clip(A_,0,1)*255)[:,None]; I,w=top4(RR)
     prims.append({'attributes':{'POSITION':add(p,5122,'VEC3',True,34962,(p[:,:3].min(0).tolist(),p[:,:3].max(0).tolist())),'NORMAL':add(n,5120,'VEC3',True,34962),'COLOR_0':add(col,5121,'VEC4',True,34962),'JOINTS_0':add(I,5121,'VEC4',False,34962),'WEIGHTS_0':add(w,5121,'VEC4',True,34962)},'indices':add(T_.astype(np.uint16).ravel(),5123,'SCALAR',False,34963),'material':mat})
+# ---- 팔 방향별 살 모양 보정 (fix.py) ----
+from fix import solve_fix
+FX=solve_fix(VF,TF,R,names,M['N'],u,P,S,top4)
+at=FX.pop('at'); ex={'index':add(at.astype(np.uint16),5123,'SCALAR'),'position':[],'normal':[]}
+for dp,dn in FX.pop('shapes'):
+    q=np.zeros((len(at),4),np.int16); q[:,:3]=np.round(np.clip(dp/sc_,-1,1)*32767); ex['position'].append(add(q[:,:3].copy(),5122,'VEC3',True))
+    q=np.zeros((len(at),3),np.int8); q[:]=np.round(np.clip(dn/2,-1,1)*127); ex['normal'].append(add(q,5120,'VEC3',True))
+ex.update(FX)
 ibm=np.stack([(np.linalg.inv(bind[n])@Q).T for n in names]).astype(np.float32).reshape(-1,16); ia=add(ibm,5126,'MAT4')
 nodes=[{'name':n,'matrix':bind[n].T.ravel().round(7).tolist()} for n in names]
 J={'asset':{'version':'2.0','generator':'gainlab sculpt'},'extensionsUsed':['KHR_mesh_quantization'],'extensionsRequired':['KHR_mesh_quantization'],'scene':0,'scenes':[{'nodes':list(range(len(names)+3))}],
- 'nodes':nodes+[{'name':'body','mesh':0,'skin':0},{'name':'shorts','mesh':1,'skin':0}],'meshes':[{'name':'body','primitives':[prims[0]]},{'name':'shorts','primitives':[prims[1]]}],
+ 'nodes':nodes+[{'name':'body','mesh':0,'skin':0},{'name':'shorts','mesh':1,'skin':0}],'meshes':[{'name':'body','primitives':[prims[0]],'extras':{'fix':ex}},{'name':'shorts','primitives':[prims[1]]}],
  'skins':[{'joints':list(range(len(names))),'inverseBindMatrices':ia}],'materials':[{'name':'skin','pbrMetallicRoughness':{'baseColorFactor':[.36,.37,.40,1],'metallicFactor':0,'roughnessFactor':.45}},{'name':'shorts','pbrMetallicRoughness':{'baseColorFactor':[.6,.012,.02,1],'metallicFactor':0,'roughnessFactor':.4}}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':sum(map(len,bufs))}]}
 J['scenes'][0]['nodes']=list(range(len(names)+2))
 js=json.dumps(J,separators=(',',':')).encode(); js+=b' '*(-len(js)%4); bb=b''.join(bufs)

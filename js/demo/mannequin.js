@@ -54,7 +54,20 @@ function parseGLB(buf) {
     g.setAttribute('skinIndex', attr(p.attributes.JOINTS_0));
     g.setAttribute('skinWeight', attr(p.attributes.WEIGHTS_0));
     g.setIndex(new THREE.BufferAttribute(read(p.indices).array, 1));
-    return { name: m.name, geometry: g };
+    const fix = m.extras?.fix;
+    if (fix) { // 팔 방향별 살 모양 보정 (바뀌는 정점만 저장돼 있음)
+      const at = read(fix.index).array;
+      const spread = (i) => {
+        const r = read(i);
+        const out = new r.array.constructor(g.attributes.position.count * 3);
+        at.forEach((v, j) => { for (let c = 0; c < 3; c++) out[v * 3 + c] = r.array[j * r.stride + c]; });
+        return new THREE.BufferAttribute(out, 3, true);
+      };
+      g.morphTargetsRelative = true;
+      g.morphAttributes.position = fix.position.map(spread);
+      g.morphAttributes.normal = fix.normal.map(spread);
+    }
+    return { name: m.name, geometry: g, fix };
   });
   return { joints, meshes };
 }
@@ -196,6 +209,7 @@ export class Mannequin {
       mesh.bind(this.skeleton, new THREE.Matrix4());
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      if (m.fix) { this.fixMesh = mesh; this.fix = m.fix; }
       this.group.add(mesh);
       this.meshes.push(mesh);
     }
@@ -314,7 +328,7 @@ export class Mannequin {
   clavicle(a) {
     const u = _d.subVectors(a.el, a.sh0).normalize().applyQuaternion(_q.copy(this.chestQ).invert());
     const elev = Math.acos(clamp(-u.y, -1, 1)) / DEG;
-    const up = 21 * sstep(48, 170, elev) * DEG * a.k;
+    const up = 31 * sstep(40, 165, elev) * DEG * a.k;
     const fwd = -14 * clamp(u.z, -0.6, 1) * sstep(20, 85, elev) * DEG * a.k;
     a.clav.setFromEuler(_euler.set(0, fwd, up, 'ZYX'));
     a.clavW.copy(this.chestQ).multiply(a.clav);
@@ -358,7 +372,24 @@ export class Mannequin {
   }
 
   // ---------- 뼈 행렬 쓰기 ----------
+  // 팔 방향(가슴 기준)에 맞춰 어깨·겨드랑이·광배의 살 모양 보정을 섞음
+  shapeFix() {
+    const { dirs, solve } = this.fix; // 기준 방향들, 가우스 보간 계수
+    const n = dirs.length;
+    const inf = this.fixMesh.morphTargetInfluences;
+    ['L', 'R'].forEach((s, side) => {
+      const a = this.arm[s];
+      const u = _d.subVectors(a.el, a.sh).normalize().applyQuaternion(_q.copy(this.chestQ).invert());
+      const phi = dirs.map((d) => Math.exp(-((Math.acos(clamp(d[0] * u.x * a.k + d[1] * u.y + d[2] * u.z, -1, 1)) / this.fix.width) ** 2)));
+      const w = solve.map((row) => Math.max(0, row.reduce((t, c, j) => t + c * phi[j], 0)));
+      const sum = w.reduce((t, x) => t + x, 0) || 1;
+      const keys = this.fix.keys; // 보정이 있는 방향만 (나머지는 원래 모양 그대로)
+      for (let i = 0, j = 0; i < n; i++) if (keys[i]) inf[side * this.fix.count + j++] = w[i] / sum;
+    });
+  }
+
   writeBones() {
+    if (this.fix) this.shapeFix();
     const M = this.M;
     for (const n of ['hips', 'spine', 'chest', 'neck', 'head']) M[n].copy((n === 'hips' ? this.pelvis : this[n]).matrixWorld);
     const put = (n, p, q) => M[n].compose(p, q, ONE);
