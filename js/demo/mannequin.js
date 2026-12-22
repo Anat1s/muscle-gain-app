@@ -272,7 +272,7 @@ export class Mannequin {
       // 손에 쥐는 물건의 중심 (손목에서 5cm 앞)
       solveIK(a.sh, a.tgt, LEN.upperArm, LEN.forearm, a.pole, a.el, a.wr, a.bend);
       a.fd.subVectors(a.wr, a.el).normalize();
-      a.grip.copy(this.grip ? a.tgt : a.wr).addScaledVector(a.fd, 0.05);
+      a.grip.copy(this.grip ? a.tgt : a.wr).addScaledVector(a.fd, this.grip?.thumb === 'rim' ? 0 : 0.05);
     }
     const g = this.grip;
     const plate = g?.plate;
@@ -287,6 +287,7 @@ export class Mannequin {
       this.plateN = nrm;
       A.L.grip.copy(mid).addScaledVector(_x, plate);
       A.R.grip.copy(mid).addScaledVector(_x, -plate);
+      this.plateMid = mid;
     }
     for (const s of ['L', 'R']) {
       const a = A[s];
@@ -339,6 +340,16 @@ export class Mannequin {
 
   // 물건을 쥔 손의 방향: 엄지 방향(f)은 물건 축, 손끝(hd)은 되도록 아래팔 방향
   handFrame(a, g) {
+    if (g.thumb === 'rim') { // 손바닥은 늘 원판 중심을 향하고, 손끝은 테두리를 따라 아래팔 방향으로
+      const p = a.palm.subVectors(this.plateMid, a.grip).normalize();
+      a.hd.copy(a.fd).addScaledVector(p, -a.fd.dot(p)).normalize();
+      const bend = Math.acos(clamp(a.hd.dot(a.fd), -1, 1));
+      const lim = 62 * DEG; // 손목이 젖혀지는 한계
+      if (bend > lim) a.hd.lerp(a.fd, 1 - lim / bend).normalize();
+      p.addScaledVector(a.hd, -p.dot(a.hd)).normalize();
+      a.f.crossVectors(a.palm, a.hd).multiplyScalar(a.k);
+      return;
+    }
     if (g.thumb === 'plateUp') a.f.copy(this.plateUp);
     else if (g.thumb === 'plateBack') a.f.copy(this.plateN).negate();
     else a.f.set(g.thumb[0] * a.k, g.thumb[1], g.thumb[2]).applyQuaternion(this.chestQ);

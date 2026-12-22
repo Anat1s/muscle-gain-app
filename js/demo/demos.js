@@ -176,28 +176,41 @@ const press = {
 };
 
 // ---------- 원판 헤일로 (그래플러) ----------
+// 원판이 옆으로 가면 그쪽이 낮아지게 기울고, 반대쪽 팔은 팔꿈치를 들어 정수리 위로 넘김
+const HALO_POLE = [[0, -25], [45, 8], [90, 36], [135, 36], [180, 25], [225, -20], [270, -60], [315, -50], [360, -25]]; // [도는 각도, 팔꿈치 높이 각도] 오른팔 기준
+function haloPole(deg) {
+  const d = ((deg % 360) + 360) % 360;
+  const i = Math.min(7, Math.floor(d / 45));
+  const [a, b] = [HALO_POLE[i], HALO_POLE[i + 1]];
+  const u = (1 - Math.cos(((d - a[0]) / 45) * Math.PI)) / 2;
+  const h = (a[1] + (b[1] - a[1]) * u) * Math.PI / 180;
+  return [-Math.cos(h), Math.sin(h), 0.25 - 0.35 * Math.cos(d * Math.PI / 180)];
+}
 function haloKeys(dir, dur) {
   const keys = [];
-  const n = 12;
+  const n = 36;
   for (let i = 0; i <= n; i++) {
-    const th = dir * (i / n) * Math.PI * 2;
-    const c = [Math.sin(th) * 0.35, 0.43 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
-    const pL = [c[0] + 0.17, c[1], c[2]];
-    const pR = [c[0] - 0.17, c[1], c[2]];
+    const deg = dir * (i / n) * 360;
+    const th = deg * Math.PI / 180;
+    const s = Math.sin(th);
+    const c = [s * 0.32, 0.43 + 0.085 * s * s, 0.27 * Math.cos(th)];
+    const roll = -s * 48 * Math.PI / 180;
+    const [x, y] = [Math.cos(roll) * 0.17, Math.sin(roll) * 0.17];
+    const pl = haloPole(-deg);
     keys.push({
       t: (i / n) * dur,
       ease: 'linear',
-      chest: [0, Math.sin(th) * -6, 0],
+      chest: [0, s * -6, 0],
       head: [Math.cos(th) * 4, 0, 0],
-      handL: { space: 'chest', p: pL, pole: [0.8, -0.6, 0.6] },
-      handR: { space: 'chest', p: pR, pole: [-0.8, -0.6, 0.6] },
+      handL: { space: 'chest', p: [c[0] + x, c[1] + y, c[2]], pole: [-pl[0], pl[1], pl[2]] },
+      handR: { space: 'chest', p: [c[0] - x, c[1] - y, c[2]], pole: haloPole(deg) },
     });
   }
   return keys;
 }
 const halo = {
   id: 'plate-halo',
-  grip: { hand: 'flat', thumb: 'plateBack', plate: 0.222, along: 0.075, palm: 0.013 },
+  grip: { hand: 'flat', thumb: 'rim', plate: 0.222, along: 0.075, palm: 0.013 },
   title: 'PLATE HALO',
   subtitle: 'NECK & SHOULDER',
   prop: { type: 'plate', normal: [0, 0, 1] },
