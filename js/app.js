@@ -15,6 +15,7 @@ import {
 } from './analysis.js';
 import { lineChart, barChart } from './charts.js';
 import { DEMOS } from './demo/demos.js';
+import { saveClip, loadClip, removeClip, clearClips } from './videos.js';
 import { TARGETS, MUSCLE_KO } from './demo/muscles.js';
 
 const $app = document.getElementById('app');
@@ -86,6 +87,32 @@ function youtubeId(url) {
   if (!url) return null;
   const m = String(url).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);
   return m ? m[1] : null;
+}
+// 인스타 게시물 주소에서 종류와 코드를 꺼냄 (/share/ 주소는 실제 게시물 코드가 아니라서 받지 않음)
+function instaPost(url) {
+  const m = String(url || '').match(/^https?:\/\/(?:www\.)?instagram\.com\/(?!share\/)(?:[A-Za-z0-9_.]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]+)/);
+  return m ? { kind: m[1] === 'reels' ? 'reel' : m[1], code: m[2] } : null;
+}
+// 화면의 <video>에 저장해 둔 파일을 연결. 다시 그릴 때마다 파일을 또 읽지 않게 주소를 하나 기억해 둠
+let clipCache = null; // {key, url}
+async function mountClip() {
+  const el = document.querySelector('video[data-clip]');
+  if (!el) return;
+  const id = el.dataset.clip;
+  const key = `${id}:${load().clips[id]?.at}`;
+  const fail = (text) => { el.parentElement.innerHTML = `<p class="hint lv-warn">${text}</p>`; };
+  el.addEventListener('error', () => fail('이 영상 형식은 재생할 수 없어요. 다른 파일을 골라 주세요.'));
+  try {
+    if (clipCache?.key !== key) {
+      const file = await loadClip(id);
+      if (!file) return fail('이 폰에는 영상 파일이 없어요. 아래에서 다시 골라 주세요.');
+      if (clipCache) URL.revokeObjectURL(clipCache.url);
+      clipCache = { key, url: URL.createObjectURL(file) };
+    }
+    el.src = `${clipCache.url}#t=0.001`; // 첫 장면이 보이게
+  } catch {
+    fail('저장한 영상을 읽지 못했어요.');
+  }
 }
 function routineForDay(state, key) {
   const dow = parseDate(key).getDay();
@@ -217,7 +244,7 @@ views.library = () => {
     <div class="list">
       ${list.map((e) => `<a class="item" href="#/ex/${e.id}">
         <div><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${e.muscles.map((m) => MUSCLES[m]).join(', ')}</small></div>
-        <div class="badges">${e.demo ? '<span class="badge red">3D</span>' : ''}${s.videos[e.id] ? '<span class="badge">영상</span>' : ''}</div>
+        <div class="badges">${e.demo ? '<span class="badge red">3D</span>' : ''}${s.videos[e.id] || s.clips[e.id] ? '<span class="badge">영상</span>' : ''}</div>
       </a>`).join('') || '<p class="muted center">조건에 맞는 운동이 없어요</p>'}
     </div>
   </main>`;
@@ -251,6 +278,8 @@ function exBody(e) {
   const s = load();
   const url = s.videos[e.id] || '';
   const vid = youtubeId(url);
+  const insta = instaPost(url);
+  const clip = s.clips[e.id];
   const hist = exerciseHistory(s, e.id);
   const q = encodeURIComponent(`${e.name} ${e.en} 자세`);
   const unit = e.unit || 'reps';
@@ -263,13 +292,18 @@ function exBody(e) {
     </section>
     ${recCard(e.id)}
     <section class="card">
-      <div class="card-h"><h2>영상</h2>${vid ? '<button class="link" data-act="video-clear">링크 삭제</button>' : ''}</div>
-      ${vid ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1" title="운동 영상" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
-    : `<p class="muted">유튜브에서 마음에 드는 시연 영상을 찾아 링크를 붙여넣으면 여기서 바로 볼 수 있어요. 직접 찍은 영상도 유튜브 '일부 공개'로 올리면 돼요.</p>`}
+      <div class="card-h"><h2>영상</h2>${vid || insta ? '<button class="link" data-act="video-clear">링크 삭제</button>' : ''}</div>
+      ${vid ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1" title="운동 영상" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''}
+      ${insta ? `<div class="insta"><iframe src="https://www.instagram.com/${insta.kind}/${insta.code}/embed/" title="인스타그램 영상" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+      <p class="muted small">화면에서 안 나오면 <a class="link" href="https://www.instagram.com/${insta.kind}/${insta.code}/" target="_blank" rel="noopener">인스타에서 열기 ↗</a> (비공개 계정 게시물은 여기서 볼 수 없어요)</p>` : ''}
+      ${clip ? `<div class="clip"><video data-clip="${e.id}" controls playsinline loop preload="metadata"></video></div>
+      <div class="card-h"><p class="muted small">${esc(clip.name)}</p><button class="link danger" data-act="clip-remove">파일 삭제</button></div>` : ''}
+      ${!vid && !insta && !clip ? `<p class="muted">유튜브·인스타 링크를 붙여넣거나, 폰에 저장한 영상 파일을 골라 넣으면 여기서 볼 수 있어요.</p>` : ''}
       <form class="inline-form" data-form="video">
-        <input name="url" type="url" placeholder="유튜브 링크 붙여넣기" value="${esc(url)}">
-        <button class="btn">${vid ? '변경' : '저장'}</button>
+        <input name="url" type="url" placeholder="유튜브·인스타 링크 붙여넣기" value="${esc(url)}">
+        <button class="btn">${url ? '변경' : '저장'}</button>
       </form>
+      <label class="btn ghost block">${clip ? '영상 파일 바꾸기' : '폰에서 영상 파일 고르기'}<input type="file" accept="video/*" data-bind="clip" hidden></label>
       <a class="btn ghost block" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">유튜브에서 검색 ↗</a>
     </section>
     <section class="card">
@@ -664,7 +698,7 @@ views.settings = () => {
     </form>
     <section class="card stack">
       <h2>백업</h2>
-      <p class="muted">기록은 이 폰 안에만 저장돼요. 폰을 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 저장해 두세요.</p>
+      <p class="muted">기록은 이 폰 안에만 저장돼요. 폰을 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 저장해 두세요. 폰에서 넣은 영상 파일은 백업에 들어가지 않아요.</p>
       <button class="btn block" data-act="backup">백업 파일 저장</button>
       <label class="btn ghost block">백업 파일 불러오기<input type="file" accept="application/json,.json" data-bind="restore" hidden></label>
       <button class="btn ghost block danger" data-act="reset">모든 기록 지우기</button>
@@ -694,12 +728,13 @@ function render({ keepScroll = false } = {}) {
   if (route.name === 'ex' && player && document.getElementById('ex-body')) {
     const e = EX_BY_ID[route.arg];
     document.getElementById('ex-body').innerHTML = exBody(e);
+    mountClip();
     return;
   }
   disposePlayer();
   $app.innerHTML = `<div class="view">${views[route.name](route.arg)}</div>
     <nav class="tabbar">${TABS.map(([k, l, ic]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('')}</nav>`;
-  if (route.name === 'ex') mountDemo();
+  if (route.name === 'ex') { mountDemo(); mountClip(); }
   if (keepScroll) window.scrollTo(0, y);
 }
 
@@ -839,6 +874,12 @@ const actions = {
     toast('오늘 운동에 추가했어요');
   },
   'video-clear': () => update((s) => { delete s.videos[route.arg]; }),
+  'clip-remove': async () => {
+    const id = route.arg;
+    if (!(await confirmBox('넣은 영상 파일을 지울까요? (갤러리의 원본은 남아요)'))) return;
+    await removeClip(id).catch(() => {});
+    update((s) => { delete s.clips[id]; });
+  },
   'wo-day': (el) => {
     const d = addDays(woDate || today(), Number(el.dataset.n));
     woDate = d > today() ? today() : d;
@@ -938,6 +979,7 @@ const actions = {
   reset: async () => {
     if (!(await confirmBox('모든 기록을 지울까요? 되돌릴 수 없어요. 먼저 백업하는 걸 추천해요.'))) return;
     resetAll();
+    await clearClips().catch(() => {});
     toast('모두 지웠어요');
   },
 };
@@ -961,7 +1003,7 @@ const forms = {
   },
   video: (f) => {
     const url = f.url.value.trim();
-    if (url && !youtubeId(url)) return toast('유튜브 링크를 확인해 주세요');
+    if (url && !youtubeId(url) && !instaPost(url)) return toast(url.includes('instagram.com') ? '게시물을 열고 "링크 복사"한 주소를 넣어 주세요' : '유튜브나 인스타 링크를 확인해 주세요');
     update((s) => { if (url) s.videos[route.arg] = url; else delete s.videos[route.arg]; });
     toast(url ? '영상을 저장했어요' : '영상 링크를 지웠어요');
   },
@@ -1110,6 +1152,19 @@ $app.addEventListener('change', async (ev) => {
     const k = it.kcal ? v / it.kcal : 1;
     Object.assign(it, { kcal: v, p: it.p * k, c: it.c * k, f: it.f * k });
     setPhoto({});
+  } else if (b === 'clip' && el.files[0]) {
+    const file = el.files[0];
+    const id = route.arg;
+    if (!file.type.startsWith('video/')) return toast('영상 파일을 골라 주세요');
+    if (file.size > 300 * 1024 * 1024) return toast('300MB보다 작은 영상을 골라 주세요');
+    try {
+      await saveClip(id, file);
+    } catch {
+      return toast('저장 공간이 부족해서 넣지 못했어요');
+    }
+    requestPersist();
+    update((s) => { s.clips[id] = { name: file.name, size: file.size, at: Date.now() }; });
+    toast('영상을 넣었어요');
   } else if (b === 'restore' && el.files[0]) {
     try {
       const text = await el.files[0].text();

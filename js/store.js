@@ -17,7 +17,8 @@ function fresh() {
     meals: [], // {id, date, name, qty, kcal, p, c, f}
     foods: [], // 내 음식 {id, name, unit, kcal, p, c, f}
     weights: [], // {date, kg}
-    videos: {}, // exId -> youtube url
+    videos: {}, // exId -> 유튜브·인스타 링크
+    clips: {}, // exId -> {name, size, at} 폰에서 고른 영상 파일 (파일 자체는 videos.js)
     kcalOverride: null, // 분석 추천으로 조정한 목표 칼로리 (null이면 자동 계산)
   };
 }
