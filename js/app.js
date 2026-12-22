@@ -4,7 +4,7 @@ import {
   requestPersist, isStorageOk,
 } from './store.js';
 import { EXERCISES, EX_BY_ID, MUSCLES } from './data/exercises.js';
-import { PRESET_FOODS } from './data/foods.js';
+import { PRESET_FOODS, BASIC_FOODS, searchFoods } from './data/foods.js';
 import { mealPlan } from './data/mealplan.js';
 import { recommend, recSets, gymDays } from './data/recommend.js';
 import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/routines.js';
@@ -229,11 +229,18 @@ views.home = () => {
 
 // 운동 라이브러리
 let libFilter = { cat: 'all', muscle: 'all', q: '' };
-views.library = () => {
-  const s = load();
+// 검색어를 칠 때는 목록만 다시 그려서 한글 입력이 끊기지 않게 함
+function libItems(s) {
   const list = EXERCISES.filter((e) => (libFilter.cat === 'all' || e.cat === libFilter.cat)
     && (libFilter.muscle === 'all' || e.muscles.includes(libFilter.muscle))
     && (!libFilter.q || (e.name + e.en).toLowerCase().includes(libFilter.q.toLowerCase())));
+  return list.map((e) => `<a class="item" href="#/ex/${e.id}">
+        <div><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${e.muscles.map((m) => MUSCLES[m]).join(', ')}</small></div>
+        <div class="badges">${e.demo ? '<span class="badge red">3D</span>' : ''}${s.videos[e.id] || s.clips[e.id] ? '<span class="badge">영상</span>' : ''}</div>
+      </a>`).join('') || '<p class="muted center">조건에 맞는 운동이 없어요</p>';
+}
+views.library = () => {
+  const s = load();
   const chip = (k, v, label) => `<button class="chip ${libFilter[k] === v ? 'on' : ''}" data-act="filter" data-k="${k}" data-v="${v}">${label}</button>`;
   return `${header('운동')}
   <main class="page">
@@ -241,12 +248,7 @@ views.library = () => {
     <input class="search" data-bind="lib-q" placeholder="운동 검색" value="${esc(libFilter.q)}">
     <div class="chips">${chip('cat', 'all', '전체')}${chip('cat', 'gym', '헬스')}${chip('cat', 'grapple', '레슬링·주짓수')}</div>
     <div class="chips scroll">${chip('muscle', 'all', '모든 부위')}${Object.entries(MUSCLES).map(([k, v]) => chip('muscle', k, v)).join('')}</div>
-    <div class="list">
-      ${list.map((e) => `<a class="item" href="#/ex/${e.id}">
-        <div><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${e.muscles.map((m) => MUSCLES[m]).join(', ')}</small></div>
-        <div class="badges">${e.demo ? '<span class="badge red">3D</span>' : ''}${s.videos[e.id] || s.clips[e.id] ? '<span class="badge">영상</span>' : ''}</div>
-      </a>`).join('') || '<p class="muted center">조건에 맞는 운동이 없어요</p>'}
-    </div>
+    <div class="list" id="lib-list">${libItems(s)}</div>
   </main>`;
 };
 
@@ -443,13 +445,62 @@ function planCard(tg, d) {
       <p class="hint">분량과 영양값은 대략값이에요. 알레르기나 못 먹는 음식은 '다른 메뉴'로 바꿔 주세요.</p>
     </section>`;
 }
+// 음식 검색: 입력하는 동안에는 결과 영역만 다시 그려서 한글 입력이 끊기지 않게 함
+let foodQ = '';
+let foodPick = null;
+let quickName = '';
+const allFoods = (s) => [...s.foods.map((f) => ({ ...f, mine: true })), ...PRESET_FOODS];
+const macroText = (f, q) => `단백질 ${fmt1(f.p * q)}g · 탄수 ${fmt1((f.c || 0) * q)}g · 지방 ${fmt1((f.f || 0) * q)}g`;
+// 검색어가 없을 때: 내 음식 → 최근 먹은 것 → 기본 음식
+function usualFoods(s, list) {
+  const byLabel = new Map(list.map((f) => [`${f.name} (${f.unit})`, f]));
+  const recent = [...s.meals].reverse().map((m) => byLabel.get(m.name)).filter(Boolean);
+  const basic = BASIC_FOODS.map((n) => list.find((f) => !f.mine && f.name === n));
+  return [...new Set([...list.filter((f) => f.mine), ...recent, ...basic])].slice(0, 8);
+}
+function foodResults(s) {
+  const list = allFoods(s);
+  const pick = list.find((f) => f.id === foodPick);
+  if (pick) {
+    return `<form data-form="meal-preset" class="stack food-pick">
+      <input type="hidden" name="food" value="${esc(pick.id)}">
+      <div class="card-h"><b>${pick.mine ? '★ ' : ''}${esc(pick.name)}</b><button type="button" class="link" data-act="food-unpick">다른 음식</button></div>
+      <p class="food-kcal"><b data-out="food-kcal">${Math.round(pick.kcal)}</b> kcal</p>
+      <p class="muted small" data-out="food-macro">${macroText(pick, 1)}</p>
+      <div class="chips">${[0.5, 1, 1.5, 2].map((v) => `<button type="button" class="chip ${v === 1 ? 'on' : ''}" data-act="food-qty" data-v="${v}">${v}</button>`).join('')}</div>
+      <label class="field"><span>수량 (1 = ${esc(pick.unit)})</span><input name="qty" type="number" step="any" min="0.1" max="50" value="1" inputmode="decimal" data-bind="food-qty"></label>
+      <button class="btn red block">먹은 것에 추가</button>
+    </form>`;
+  }
+  const q = foodQ.trim();
+  const found = q ? searchFoods(list, q) : usualFoods(s, list);
+  if (q && !found.length) {
+    return `<p class="muted">'${esc(q)}'은(는) 목록에 없어요.</p><button class="btn ghost block" data-act="food-manual">직접 입력하기</button>`;
+  }
+  return `<p class="muted small">${q ? `${found.length}개 찾음` : '자주 먹는 음식'}</p>
+    <div class="food-list">${found.slice(0, 20).map((f) => `<button type="button" class="food-row" data-act="food-pick" data-id="${esc(f.id)}">
+      <span><b>${f.mine ? '★ ' : ''}${esc(f.name)}</b><small>${esc(f.unit)} · 단백질 ${fmt1(f.p)}g</small></span><em>${Math.round(f.kcal)}kcal</em></button>`).join('')}</div>
+    ${found.length > 20 ? '<p class="muted small">더 있어요. 이름을 더 자세히 입력해 보세요.</p>' : ''}`;
+}
+function showFoods() {
+  const box = document.getElementById('food-results');
+  if (box) box.innerHTML = foodResults(load());
+}
+// 고른 음식의 수량이 바뀌면 칼로리만 고쳐 씀
+function showQty(value) {
+  const food = allFoods(load()).find((f) => f.id === foodPick);
+  if (!food) return;
+  const q = Math.max(0, parseFloat(value) || 0);
+  document.querySelector('[data-out="food-kcal"]').textContent = Math.round(food.kcal * q);
+  document.querySelector('[data-out="food-macro"]').textContent = macroText(food, q);
+  document.querySelectorAll('[data-act="food-qty"]').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === q));
+}
 views.diet = () => {
   const s = load();
   const d = dietDate || today();
   const tg = targets(s);
   const tot = dayTotals(s, d);
   const meals = s.meals.filter((m) => m.date === d);
-  const foods = [...s.foods.map((f) => ({ ...f, mine: true })), ...PRESET_FOODS];
   return `${header('식단')}
   <main class="page">
     <div class="datenav"><button class="icon-btn" data-act="diet-day" data-n="-1">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="diet-day" data-n="1" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>
@@ -469,16 +520,16 @@ views.diet = () => {
     </section>
     <section class="card">
       <div class="tabs">
-        <button class="${dietTab === 'preset' ? 'on' : ''}" data-act="diet-tab" data-v="preset">음식 선택</button>
+        <button class="${dietTab === 'preset' ? 'on' : ''}" data-act="diet-tab" data-v="preset">음식 검색</button>
         <button class="${dietTab === 'quick' ? 'on' : ''}" data-act="diet-tab" data-v="quick">직접 입력</button>
         <button class="${dietTab === 'mine' ? 'on' : ''}" data-act="diet-tab" data-v="mine">내 음식 등록</button>
       </div>
-      ${dietTab === 'preset' ? `<form data-form="meal-preset" class="stack">
-        <select name="food" required>${foods.map((f) => `<option value="${f.id}">${f.mine ? '★ ' : ''}${esc(f.name)} · ${esc(f.unit)} · ${f.kcal}kcal</option>`).join('')}</select>
-        <div class="row"><label class="field grow"><span>수량</span><input name="qty" type="number" step="0.5" min="0.5" value="1" inputmode="decimal"></label><button class="btn red">추가</button></div>
-      </form>` : ''}
+      ${dietTab === 'preset' ? `<div class="stack">
+        <input type="search" data-bind="food-q" value="${esc(foodQ)}" placeholder="음식 검색 (예: 김치찌개, ㄷㄱㅅㅅ)" aria-label="음식 검색" autocomplete="off" enterkeyhint="search">
+        <div id="food-results">${foodResults(s)}</div>
+      </div>` : ''}
       ${dietTab === 'quick' ? `<form data-form="meal-quick" class="stack">
-        <input name="name" placeholder="음식 이름 (예: 제육덮밥)" required>
+        <input name="name" placeholder="음식 이름 (예: 제육덮밥)" value="${esc(quickName)}" required>
         <div class="row"><input name="kcal" type="number" inputmode="numeric" placeholder="kcal" required><input name="p" type="number" step="0.1" inputmode="decimal" placeholder="단백질 g"></div>
         <div class="row"><input name="c" type="number" step="0.1" inputmode="decimal" placeholder="탄수 g"><input name="f" type="number" step="0.1" inputmode="decimal" placeholder="지방 g"></div>
         <button class="btn red block">추가</button>
@@ -491,7 +542,7 @@ views.diet = () => {
         <button class="btn red block">등록</button>
       </form>
       ${s.foods.length ? `<div class="list">${s.foods.map((f) => `<div class="item"><div><b>★ ${esc(f.name)}</b><small>${esc(f.unit)} · ${f.kcal}kcal · 단백질 ${f.p}g</small></div><button class="icon-btn small" data-act="food-remove" data-id="${f.id}">${I.x}</button></div>`).join('')}</div>` : ''}` : ''}
-      <p class="hint">기본 음식 값은 대략값이에요. 포장지 영양성분표가 있으면 '내 음식'으로 등록하는 게 더 정확해요.</p>
+      <p class="hint">검색되는 음식 값은 대략값이에요. 포장지 영양성분표가 있으면 '내 음식'으로 등록하는 게 더 정확해요.</p>
     </section>
   </main>`;
 };
@@ -863,6 +914,13 @@ const actions = {
       b.setAttribute('aria-pressed', b === el);
     });
   },
+  'food-pick': (el) => { foodPick = el.dataset.id; showFoods(); },
+  'food-unpick': () => { foodPick = null; showFoods(); },
+  'food-qty': (el) => {
+    document.querySelector('[data-bind="food-qty"]').value = el.dataset.v;
+    showQty(el.dataset.v);
+  },
+  'food-manual': () => { quickName = foodQ.trim(); dietTab = 'quick'; render({ keepScroll: true }); },
   'add-to-today': (el) => {
     const d = today();
     update((s) => {
@@ -1008,10 +1066,12 @@ const forms = {
     toast(url ? '영상을 저장했어요' : '영상 링크를 지웠어요');
   },
   'meal-preset': (f) => {
-    const s = load();
-    const food = [...s.foods, ...PRESET_FOODS].find((x) => x.id === f.food.value);
+    const food = allFoods(load()).find((x) => x.id === f.food.value);
     const qty = parseFloat(f.qty.value) || 1;
-    if (!food) return;
+    if (!food || !(qty > 0 && qty <= 50)) return toast('수량을 확인해 주세요');
+    foodPick = null;
+    foodQ = '';
+    toast(`${food.name} ${Math.round(food.kcal * qty)}kcal 추가했어요`);
     update((st) => {
       st.meals.push({
         id: uid(), date: dietDate || today(), name: `${food.name} (${food.unit})`, qty,
@@ -1020,6 +1080,7 @@ const forms = {
     });
   },
   'meal-quick': (f) => {
+    quickName = '';
     update((st) => {
       st.meals.push({
         id: uid(), date: dietDate || today(), name: f.name.value.trim(), qty: 1,
@@ -1101,11 +1162,13 @@ $app.addEventListener('input', (ev) => {
     }, { silent: true });
   } else if (b === 'lib-q') {
     libFilter.q = el.value;
-    const pos = el.selectionStart;
-    render({ keepScroll: true });
-    const inp = document.querySelector('[data-bind="lib-q"]');
-    inp.focus();
-    inp.setSelectionRange(pos, pos);
+    document.getElementById('lib-list').innerHTML = libItems(load());
+  } else if (b === 'food-q') {
+    foodQ = el.value;
+    foodPick = null;
+    showFoods();
+  } else if (b === 'food-qty') {
+    showQty(el.value);
   } else if (b === 'routine-name') {
     update((s) => { s.routines.find((x) => x.id === route.arg).name = el.value; }, { silent: true });
   } else if (b === 'ritem') {
