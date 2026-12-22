@@ -132,7 +132,9 @@ views.home = () => {
   const w = currentWeight(s);
   const done = wo ? wo.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0) : 0;
   const all = wo ? wo.entries.reduce((n, e) => n + e.sets.length, 0) : 0;
-  const demos = EXERCISES.filter((e) => e.demo);
+  // 오늘 루틴에 있는 운동을 먼저, 12개까지만 (나머지는 전체 운동에서)
+  const inToday = new Set(r?.items.map((i) => i.exId));
+  const demos = EXERCISES.filter((e) => e.demo).sort((a, b) => inToday.has(b.id) - inToday.has(a.id)).slice(0, 12);
   const an = analyze(s);
   return `${header(fmtDate(d), { right: `<a class="icon-btn" href="#/settings" aria-label="설정">${I.gear}</a>` })}
   <main class="page">

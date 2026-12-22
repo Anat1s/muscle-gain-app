@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '../../vendor/three/addons/RoomEnvironment.js';
 import { Mannequin } from './mannequin.js';
+import { makeGear, makeCable } from './gear.js';
 
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -72,13 +73,17 @@ function makeMaterials() {
     rubber: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.1, roughness: 0.55 }),
     plateRed: new THREE.MeshStandardMaterial({ color: 0xb3141b, metalness: 0.2, roughness: 0.45 }),
     plate: new THREE.MeshStandardMaterial({ color: 0x232428, metalness: 0.35, roughness: 0.5 }),
+    pad: new THREE.MeshStandardMaterial({ color: 0x26272c, metalness: 0, roughness: 0.62 }),
+    frame: new THREE.MeshStandardMaterial({ color: 0x3b3d44, metalness: 0.55, roughness: 0.42 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x1d1e22, metalness: 0.3, roughness: 0.6 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0xa3131a, metalness: 0.25, roughness: 0.45 }),
   };
 }
 
 const SPHERE = new THREE.SphereGeometry(1, 16, 12);
 
 // ---------- 소품 (바벨/덤벨/원판) ----------
-function makeProp(type, mats) {
+function makeProp(type, mats, opt = {}) {
   const g = new THREE.Group();
   const cast = (m) => { m.castShadow = true; return m; };
   if (type === 'barbell') {
@@ -100,14 +105,20 @@ function makeProp(type, mats) {
       collar.position.x = s * 0.645;
       g.add(sleeve, plate, plate2, collar);
     }
+    if (opt.sleeve) { // 골반을 보호하는 스펀지
+      const foam = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.42, 28), mats.pad));
+      foam.rotation.z = Math.PI / 2;
+      g.add(foam);
+    }
   } else if (type === 'dumbbell') {
+    const k = opt.big ? 1.45 : 1; // 두 손으로 드는 큰 덤벨
     const handle = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 14), mats.metal));
     handle.rotation.z = Math.PI / 2;
     g.add(handle);
     for (const s of [1, -1]) {
-      const head = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.075, 6), mats.rubber));
+      const head = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.055 * k, 0.055 * k, 0.075 * k, 6), mats.rubber));
       head.rotation.z = Math.PI / 2;
-      head.position.x = s * 0.117;
+      head.position.x = s * (0.08 + 0.037 * k);
       g.add(head);
     }
   } else if (type === 'plate') {
@@ -136,10 +147,16 @@ class Props {
     this.spec = spec;
     this.items = [];
     if (!spec) return;
-    if (spec.type === 'dumbbells') {
+    if (spec.type === 'cable') {
+      this.cable = makeCable(spec, mats);
+      scene.add(this.cable.group);
+      return;
+    }
+    if (spec.type === 'dumbbells' && spec.hand) this.items = [makeProp('dumbbell', mats)];
+    else if (spec.type === 'dumbbells') {
       this.items = [makeProp('dumbbell', mats), makeProp('dumbbell', mats)];
     } else {
-      this.items = [makeProp(spec.type, mats)];
+      this.items = [makeProp(spec.type, mats, spec)];
     }
     this.items.forEach((i) => scene.add(i));
   }
@@ -148,7 +165,18 @@ class Props {
     if (!s) return;
     const L = mq.pts.handL;
     const R = mq.pts.handR;
-    if (s.type === 'barbell') {
+    if (s.type === 'cable') this.cable.update(mq);
+    else if (s.type === 'dumbbells' && s.axis === 'hand') { // 덤벨이 손과 같이 돌아감
+      (s.hand ? [s.hand] : ['L', 'R']).forEach((k, i) => {
+        const g = this.items[i];
+        g.position.copy(mq.pts[`hand${k}`]);
+        g.quaternion.setFromUnitVectors(_xA, _a.copy(mq.arm[k].f).normalize());
+      });
+    } else if (s.type === 'dumbbell') { // 두 손으로 받친 덤벨 하나 (가슴 기준 위치)
+      const g = this.items[0];
+      mq.chest.localToWorld(g.position.fromArray(s.at));
+      g.quaternion.setFromUnitVectors(_xA, _a.fromArray(s.axis).transformDirection(mq.chest.matrixWorld));
+    } else if (s.type === 'barbell') {
       const g = this.items[0];
       g.position.addVectors(L, R).multiplyScalar(0.5);
       _a.subVectors(L, R).normalize();
@@ -412,7 +440,9 @@ class Marker {
 
     if (this.label) {
       const p = this.labelPos.clone().project(camera);
-      const x = (p.x * 0.5 + 0.5) * w;
+      // 글자가 화면 밖으로 잘리지 않게
+      const half = (this.labelW ||= this.label.offsetWidth) / 2 + 8;
+      const x = Math.min(Math.max((p.x * 0.5 + 0.5) * w, half), w - half);
       const y = (-p.y * 0.5 + 0.5) * h;
       this.label.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
       this.label.style.opacity = p.z < 1 ? fade : 0;
@@ -449,6 +479,8 @@ function lerpPose(a, b, t) {
     else if (Array.isArray(x)) o[k] = lerpArr(x, y, t);
     else if (x && typeof x === 'object') {
       o[k] = { space: x.space, p: lerpArr(x.p, y.p, t), pole: lerpArr(x.pole || [0, -1, 0], y.pole || x.pole || [0, -1, 0], t) };
+      for (const n of ['thumb', 'hd', 'palm']) if (x[n]) o[k][n] = y[n] ? lerpArr(x[n], y[n], t) : x[n];
+      for (const n of ['roll', 'wrist']) if (x[n] !== undefined) o[k][n] = x[n] + ((y[n] ?? x[n]) - x[n]) * t;
     } else o[k] = x;
   }
   return o;
@@ -541,6 +573,8 @@ export class DemoPlayer {
       if (!this.disposed) this.showError();
     });
     this.props = new Props(demo.prop, this.mats, scene);
+    this.gear = (demo.gear || []).map((g) => makeGear(g, this.mats));
+    this.gear.forEach((g) => scene.add(g.group));
 
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
     this.camPos = new THREE.Vector3();
@@ -620,7 +654,68 @@ export class DemoPlayer {
     if (wide) this.camera.setViewOffset(w, h, 0, -0.045 * h, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+    if (this.demo.fit) this.fitCameras();
     this.render();
+  }
+
+  // 화면 비율에 맞춰 카메라 거리와 중심을 정함: 동작 내내 몸이 제목과 겹치지 않고 화면 안에 들어오게
+  fitCameras() {
+    const cam = this.camera;
+    const keep = this.mq.pose;
+    const names = ['headTop', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeTipL', 'toeTipR'];
+    const wide = this.w / this.h > 0.85;
+    this.fits = [-1, ...this.steps.keys()].map((i) => {
+      const cs = this.cameraFor(i);
+      const st = this.steps[Math.max(0, i)];
+      const pts = [];
+      const n = i < 0 ? 1 : 7;
+      for (let k = 0; k < n; k++) {
+        this.mq.apply(samplePose(st.kfs, (k / Math.max(1, n - 1)) * st.kfs[st.kfs.length - 1].t));
+        for (const m of names) pts.push(this.mq.pts[m].clone());
+        if (this.demo.prop?.type === 'barbell') {
+          const mid = this.mq.pts.handL.clone().add(this.mq.pts.handR).multiplyScalar(0.5);
+          for (const e of [-0.72, 0.72]) for (const y of [-0.2, 0.2]) pts.push(mid.clone().add(new THREE.Vector3(e, y, 0)));
+        }
+      }
+      const tgt = new THREE.Vector3(...cs.target);
+      const dir = new THREE.Vector3(...cs.pos).sub(tgt);
+      let dist = dir.length();
+      dir.normalize();
+      const right = new THREE.Vector3().crossVectors(UP, dir).normalize();
+      const up = new THREE.Vector3().crossVectors(dir, right);
+      const top = st.tag && i >= 0 ? 0.46 : wide ? 0.5 : 0.53; // 제목 아래
+      const box = { x0: -0.86, x1: 0.86, y0: -0.86, y1: top };
+      const v = new THREE.Vector3();
+      for (let it = 0; it < 7; it++) {
+        cam.position.copy(tgt).addScaledVector(dir, dist);
+        cam.lookAt(tgt);
+        cam.updateMatrixWorld();
+        const b = { x0: 9, x1: -9, y0: 9, y1: -9 };
+        for (const p of pts) {
+          v.copy(p).project(cam);
+          b.x0 = Math.min(b.x0, v.x); b.x1 = Math.max(b.x1, v.x); b.y0 = Math.min(b.y0, v.y); b.y1 = Math.max(b.y1, v.y);
+        }
+        const k = Math.max((b.x1 - b.x0) / (box.x1 - box.x0), (b.y1 - b.y0) / (box.y1 - box.y0));
+        const half = (dist * Math.tan((cam.fov / 2) * DEG)) / cam.zoom;
+        tgt.addScaledVector(right, ((b.x0 + b.x1 - box.x0 - box.x1) / 2) * half * cam.aspect);
+        tgt.addScaledVector(up, ((b.y0 + b.y1 - box.y0 - box.y1) / 2) * half);
+        dist = THREE.MathUtils.clamp(dist * k, 4.4, 9.5);
+      }
+      return { pos: tgt.clone().addScaledVector(dir, dist).toArray(), target: tgt.toArray(), drift: cs.drift ?? 0.06 };
+    });
+    if (keep) this.mq.apply(keep);
+    if (this.stepIndex >= -1) {
+      const f = this.fits[this.stepIndex + 1];
+      this.camTo.pos.fromArray(f.pos);
+      this.camTo.tgt.fromArray(f.target);
+      if (this.camT >= 1 || this.stepIndex < 0) { this.camFrom.pos.copy(this.camTo.pos); this.camFrom.tgt.copy(this.camTo.tgt); }
+      this.camPos.copy(this.camTo.pos);
+      this.camTgt.copy(this.camTo.tgt);
+    }
+  }
+
+  cameraFor(i) {
+    return i === -1 ? this.demo.introCamera || this.cameraSpec(0) : this.cameraSpec(i);
   }
 
   cameraSpec(i) {
@@ -636,7 +731,7 @@ export class DemoPlayer {
     // 카메라 전환
     this.camFrom.pos.copy(this.camPos);
     this.camFrom.tgt.copy(this.camTgt);
-    const cs = i === -1 ? this.demo.introCamera || this.cameraSpec(0) : this.cameraSpec(i);
+    const cs = this.fits?.[i + 1] || this.cameraFor(i);
     this.camTo.pos.fromArray(cs.pos);
     this.camTo.tgt.fromArray(cs.target);
     this.camDrift = cs.drift ?? 0.08;
@@ -688,6 +783,7 @@ export class DemoPlayer {
     const pose = idx === -1 ? this.steps[0].kfs[0].pose : samplePose(this.steps[idx].kfs, local);
     this.mq.apply(pose);
     this.props.update(this.mq);
+    this.gear.forEach((g) => g.update?.(this.mq));
 
     // 카메라: 부드럽게 이동 + 느린 드리프트
     this.camT = Math.min(1, this.camT + dt / 1.1);

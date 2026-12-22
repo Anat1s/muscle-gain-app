@@ -144,6 +144,7 @@ const HANDS = {
   },
   plate: { f: [38, 46, 24], step: 1, thumb: [6, 0, 12, 14] },
   flat: { f: [10, 16, 10], step: 1, thumb: [4, 0, 8, 10] },
+  floor: { f: [2, 3, 2], step: 0, thumb: [22, 0, 2, 2] },
 };
 
 export class Mannequin {
@@ -164,7 +165,7 @@ export class Mannequin {
     this._e = new THREE.Euler(0, 0, 0, 'YXZ');
 
     const names = ['head', 'headTop', 'chest', 'pelvis'];
-    for (const s of ['L', 'R']) names.push(`hand${s}`, `foot${s}`, `knee${s}`, `shoulder${s}`, `toe${s}`);
+    for (const s of ['L', 'R']) names.push(`toeTip${s}`, `hand${s}`, `elbow${s}`, `foot${s}`, `knee${s}`, `ankle${s}`, `shoulder${s}`, `toe${s}`);
     this.pts = Object.fromEntries(names.map((n) => [n, V()]));
 
     // 바인드 자세(모델을 만든 자세)의 방향
@@ -236,6 +237,12 @@ export class Mannequin {
     }
   }
 
+  // 손별 잡는 방법: grip 하나를 양손이 같이 쓰거나 { L, R } 로 따로 지정
+  gripOf(s) {
+    const g = this.grip;
+    return g && ('L' in g || 'R' in g) ? g[s] || null : g;
+  }
+
   apply(pose) {
     this.pose = pose;
     this.root.position.fromArray(pose.root);
@@ -263,8 +270,11 @@ export class Mannequin {
     const A = this.arm;
     for (const s of ['L', 'R']) {
       const a = A[s];
+      const g = this.gripOf(s);
+      a.h = pose[`hand${s}`];
+      a.shrug = pose.shrug || 0;
       this.chest.localToWorld(a.sh0.set(SHOULDER[0] * a.k, SHOULDER[1], SHOULDER[2]));
-      const h = pose[`hand${s}`];
+      const h = a.h;
       this.resolveHand(h, a.sh0, a.tgt);
       this.resolvePole(h, a.k, a.pole);
       solveIK(a.sh0, a.tgt, LEN.upperArm, LEN.forearm, a.pole, a.el, a.wr, a.bend);
@@ -272,10 +282,9 @@ export class Mannequin {
       // 손에 쥐는 물건의 중심 (손목에서 5cm 앞)
       solveIK(a.sh, a.tgt, LEN.upperArm, LEN.forearm, a.pole, a.el, a.wr, a.bend);
       a.fd.subVectors(a.wr, a.el).normalize();
-      a.grip.copy(this.grip ? a.tgt : a.wr).addScaledVector(a.fd, this.grip?.thumb === 'rim' ? 0 : 0.05);
+      a.grip.copy(g ? a.tgt : a.wr).addScaledVector(a.fd, g?.exact || g?.thumb === 'rim' ? 0 : 0.05);
     }
-    const g = this.grip;
-    const plate = g?.plate;
+    const plate = this.grip?.plate;
     if (plate) {
       // 원판은 손바닥이 테두리에 닿도록 벌림
       _x.subVectors(A.L.grip, A.R.grip);
@@ -291,12 +300,14 @@ export class Mannequin {
     }
     for (const s of ['L', 'R']) {
       const a = A[s];
+      const g = this.gripOf(s);
       a.goal.copy(a.tgt);
       for (let i = 0; i < (g ? 5 : 1); i++) {
         solveIK(a.sh, a.goal, LEN.upperArm, LEN.forearm, a.pole, a.el, a.wr, a.bend);
         a.fd.subVectors(a.wr, a.el).normalize();
         if (!g) break;
         this.handFrame(a, g);
+        if (g.at === 'wrist') break; // 손목 위치를 고정 (바닥 짚기, 손목만 움직이기)
         a.goal.copy(a.grip).addScaledVector(a.hd, -(g.along ?? 0.085)).addScaledVector(a.palm, -(g.palm ?? 0.0285));
       }
       // 팔이 안 닿는 거리면 물건이 손을 따라오게 함
@@ -322,6 +333,7 @@ export class Mannequin {
       a.twist = Math.atan2(V().crossVectors(fr, fp).dot(a.fd), fr.dot(fp));
       this.pts[`shoulder${s}`].copy(a.sh);
       this.pts[`hand${s}`].copy(a.grip);
+      this.pts[`elbow${s}`].copy(a.el);
     }
   }
 
@@ -329,7 +341,7 @@ export class Mannequin {
   clavicle(a) {
     const u = _d.subVectors(a.el, a.sh0).normalize().applyQuaternion(_q.copy(this.chestQ).invert());
     const elev = Math.acos(clamp(-u.y, -1, 1)) / DEG;
-    const up = 31 * sstep(40, 165, elev) * DEG * a.k;
+    const up = (31 * sstep(40, 165, elev) + a.shrug) * DEG * a.k;
     const fwd = -14 * clamp(u.z, -0.6, 1) * sstep(20, 85, elev) * DEG * a.k;
     a.clav.setFromEuler(_euler.set(0, fwd, up, 'ZYX'));
     a.clavW.copy(this.chestQ).multiply(a.clav);
@@ -350,9 +362,23 @@ export class Mannequin {
       a.f.crossVectors(a.palm, a.hd).multiplyScalar(a.k);
       return;
     }
-    if (g.thumb === 'plateUp') a.f.copy(this.plateUp);
+    const h = a.h;
+    if (h.hd) { // 손 방향을 직접 지정 (손끝 hd, 손바닥 palm)
+      const dir = (v, out) => (g.space === 'chest' ? out.fromArray(v).applyQuaternion(this.chestQ) : out.fromArray(v).applyQuaternion(this.yawQ)).normalize();
+      dir(h.hd, a.hd);
+      dir(h.palm, a.palm);
+      a.palm.addScaledVector(a.hd, -a.palm.dot(a.hd)).normalize();
+      a.f.crossVectors(a.palm, a.hd).multiplyScalar(a.k);
+      return;
+    }
+    if (g.thumb === 'flex') { // 엄지가 팔꿈치 굽는 쪽(망치 쥐듯), roll 은 바깥으로 돌린 각도
+      a.f.copy(a.bend).negate().addScaledVector(a.fd, a.bend.dot(a.fd)).normalize().applyAxisAngle(a.fd, -(h.roll ?? g.roll ?? 0) * DEG * a.k);
+    } else if (g.thumb === 'plateUp') a.f.copy(this.plateUp);
     else if (g.thumb === 'plateBack') a.f.copy(this.plateN).negate();
-    else a.f.set(g.thumb[0] * a.k, g.thumb[1], g.thumb[2]).applyQuaternion(this.chestQ);
+    else {
+      const t = h.thumb || g.thumb;
+      a.f.set(t[0] * a.k, t[1], t[2]).normalize().applyQuaternion(g.space === 'world' ? this.yawQ : this.chestQ);
+    }
     const c = a.f.dot(a.fd);
     const lim = 0.55; // 손목이 꺾이는 한계
     if (Math.abs(c) > lim) {
@@ -360,7 +386,8 @@ export class Mannequin {
     }
     a.hd.copy(a.fd).addScaledVector(a.f, -a.fd.dot(a.f)).normalize();
     a.palm.crossVectors(a.hd, a.f).multiplyScalar(a.k); // 손바닥이 향하는 쪽
-    if (g.extend) a.hd.applyAxisAngle(a.f, g.extend * DEG * a.k); // 손목 젖힘
+    const ext = (g.extend || 0) + (h.wrist || 0); // 손목 젖힘(+) / 굽힘(-)
+    if (ext) a.hd.applyAxisAngle(a.f, ext * DEG * a.k);
     a.palm.crossVectors(a.hd, a.f).multiplyScalar(a.k);
   }
 
@@ -378,7 +405,9 @@ export class Mannequin {
     this._e.set(pose[`footPitch${s}`] * DEG, (pose.yaw + pose[`footYaw${s}`]) * DEG, 0);
     l.ft.setFromEuler(this._e);
     this.pts[`knee${s}`].copy(l.kn);
+    this.pts[`ankle${s}`].copy(l.an);
     this.pts[`foot${s}`].set(l.an.x, 0, l.an.z);
+    this.pts[`toeTip${s}`].set(0, -0.08, 0.2).applyQuaternion(l.ft).add(l.an);
     this.pts[`toe${s}`].set(0, -0.08, 0.2).applyQuaternion(l.ft).add(l.an).setY(0);
   }
 
@@ -434,7 +463,7 @@ export class Mannequin {
   }
 
   writeFingers(s) {
-    const shape = HANDS[this.grip?.hand || 'relax'];
+    const shape = HANDS[this.gripOf(s)?.hand || 'relax'];
     const { list, thumb, twist, d, o, k } = this.fing[s];
     const base = _m1.multiplyMatrices(this.M[`hand${s}`], this.handInv[s]);
     const chain = (joints, rots) => {
