@@ -6,6 +6,7 @@ import {
 import { EXERCISES, EX_BY_ID, MUSCLES } from './data/exercises.js';
 import { PRESET_FOODS } from './data/foods.js';
 import { mealPlan } from './data/mealplan.js';
+import { recommend, recSets, gymDays } from './data/recommend.js';
 import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/routines.js';
 import { getKey, setKey, shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
 import {
@@ -106,7 +107,32 @@ function setsText(sets, unit) {
 function newEntry(exId, n = 3) {
   return { exId, sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) };
 }
-const routineEntry = (i) => ({ ...newEntry(i.exId, Number(i.sets) || 3), target: { sets: i.sets, reps: i.reps, rest: i.rest || null } });
+// 자동 추천(기본 켜짐): 프로필이 있으면 세트 수를 추천값으로. 직접 고친 세트 수는 그대로 둠
+const autoOn = (s) => s.profile.autoSets !== false && !!profileReady(s.profile);
+const setsOf = (s, it) => (autoOn(s) && !it.custom ? recSets(s, it.exId) : it.sets);
+const shownRoutine = (s, r) => ({ ...r, items: r.items.map((it) => ({ ...it, sets: setsOf(s, it) })) });
+function routineEntry(i) {
+  const s = load();
+  const sets = setsOf(s, i);
+  const weight = autoOn(s) ? recommend(s, i.exId, i.reps)?.weight ?? null : null;
+  return { ...newEntry(i.exId, Number(sets) || 3), target: { sets, reps: i.reps, rest: i.rest || null, weight } };
+}
+function addedEntry(exId) {
+  const s = load();
+  const r = autoOn(s) ? recommend(s, exId) : null;
+  return r ? { ...newEntry(exId, r.sets), target: { sets: r.sets, reps: r.reps, rest: r.rest, weight: r.weight } } : newEntry(exId);
+}
+function recCard(exId) {
+  const s = load();
+  const r = recommend(s, exId);
+  if (!r) return '<section class="card"><h2>추천 세트</h2><p class="muted"><a href="#/stats">분석</a> 탭에서 키·체중을 입력하면 추천해 드려요.</p></section>';
+  return `<section class="card">
+      <h2>추천 세트</h2>
+      <p class="rec"><b>${r.sets}세트 × ${r.reps}${r.reps.endsWith('초') ? '' : '회'}</b>${r.weight ? ` · <b>${fmt1(r.weight)}kg</b>` : ''}</p>
+      <p class="muted small">${r.note}</p>
+      <p class="muted small">쉬는 시간 ${restText(r.rest)} · 체중 ${fmt1(currentWeight(s))}kg${s.profile.goalWeightKg > currentWeight(s) ? ` → 목표 ${fmt1(s.profile.goalWeightKg)}kg (근육 키우기 횟수)` : ''} · 주 ${gymDays(s)}회 기준 (<a class="link" href="#/stats">분석</a>에서 수정)</p>
+    </section>`;
+}
 const restText = (sec) => (sec >= 60 ? `${Math.floor(sec / 60)}분${sec % 60 ? ` ${sec % 60}초` : ''}` : `${sec}초`);
 
 // 부위 분류로 고르는 루틴 목록 (루틴 화면과 기록 화면에서 같이 씀)
@@ -116,7 +142,7 @@ function routineList(s, todayId = null) {
   const groups = Object.entries(ROUTINE_CATS).map(([k, label]) => [label, list.filter((r) => (ROUTINE_CATS[r.cat] ? r.cat : 'full') === k)]).filter(([, l]) => l.length);
   return `<div class="chips scroll">${[['all', '전체'], ...Object.entries(ROUTINE_CATS)].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
     ${groups.map(([label, l]) => `<section class="card"><h2>${label}</h2><div class="list">${l.map((r) => `<a class="item" href="#/routine/${r.id}">
-      <div><b>${esc(r.name)}</b><small>${r.items.length}개 운동 · ${routineSets(r)}세트 · 약 ${routineMinutes(r)}분${r.days.length ? ` · ${r.days.map((n) => DOW[n]).join('·')}` : ''}</small></div>
+      <div><b>${esc(r.name)}</b><small>${r.items.length}개 운동 · ${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분${r.days.length ? ` · ${r.days.map((n) => DOW[n]).join('·')}` : ''}</small></div>
       ${r.id === todayId ? '<span class="badge red">오늘</span>' : ''}</a>`).join('')}</div></section>`).join('') || '<p class="muted center">이 부위의 루틴이 없어요</p>'}`;
 }
 
@@ -232,6 +258,7 @@ function exBody(e) {
       <ol class="cues">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>
       <button class="btn red block" data-act="add-to-today" data-id="${e.id}">오늘 운동에 추가</button>
     </section>
+    ${recCard(e.id)}
     <section class="card">
       <div class="card-h"><h2>영상</h2>${vid ? '<button class="link" data-act="video-clear">링크 삭제</button>' : ''}</div>
       ${vid ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1" title="운동 영상" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
@@ -261,7 +288,7 @@ views.workout = () => {
   if (!wo) {
     return `${header('운동 기록')}
     <main class="page">${nav}
-      ${r ? `<section class="card"><h2>오늘 루틴</h2><p class="big">${esc(r.name)}</p><p class="muted">${routineSets(r)}세트 · 약 ${routineMinutes(r)}분</p><button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button></section>` : ''}
+      ${r ? `<section class="card"><h2>오늘 루틴</h2><p class="big">${esc(r.name)}</p><p class="muted">${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분</p><button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button></section>` : ''}
       <div class="card-h pad"><h2>루틴 고르기</h2><button class="link" data-act="start-empty">빈 운동으로 시작</button></div>
       ${routineList(s, r?.id)}
     </main>`;
@@ -278,13 +305,13 @@ views.workout = () => {
     return `<section class="card wo-ex">
         <div class="card-h"><a href="#/ex/${e.exId}"><h2>${esc(ex?.name || e.exId)} ${ex?.demo ? '<span class="badge red">3D</span>' : ''}</h2></a>
           <button class="icon-btn small" data-act="ex-remove" data-ei="${ei}" aria-label="운동 삭제">${I.x}</button></div>
-        ${target ? `<p class="muted">목표 ${esc(target.sets)}세트 × ${esc(target.reps)}${target.rest ? ` · 쉬는 시간 ${restText(target.rest)}` : ''}</p>` : ''}
+        ${target ? `<p class="muted">목표 ${esc(target.sets)}세트 × ${esc(target.reps)}${target.rest ? ` · 쉬는 시간 ${restText(target.rest)}` : ''}${target.weight ? ` · 추천 ${fmt1(target.weight)}kg` : ''}</p>` : ''}
         ${prev ? `<p class="muted">지난번: ${esc(setsText(prev, unit))}</p>` : ''}
         <div class="sets">
           <div class="set-h"><span>세트</span><span>kg</span><span>${unit === 'sec' ? '초' : '회'}</span><span>완료</span></div>
           ${e.sets.map((st, si) => `<div class="set ${st.done ? 'done' : ''}">
             <span class="n">${si + 1}</span>
-            <input type="number" inputmode="decimal" step="0.5" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="w" value="${esc(st.w)}" placeholder="${esc(prev?.[si]?.w ?? prev?.[prev.length - 1]?.w ?? '')}">
+            <input type="number" inputmode="decimal" step="0.5" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="w" value="${esc(st.w)}" placeholder="${esc(target?.weight ?? prev?.[si]?.w ?? prev?.[prev.length - 1]?.w ?? '')}">
             <input type="number" inputmode="numeric" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="r" value="${esc(st.r)}" placeholder="${esc(prev?.[si]?.r ?? '')}">
             <button class="check" data-act="set-done" data-ei="${ei}" data-si="${si}" aria-label="세트 완료">✓</button>
           </div>`).join('')}
@@ -301,7 +328,7 @@ views.workout = () => {
         ${['gym', 'grapple'].map((c) => `<optgroup label="${c === 'gym' ? '헬스' : '레슬링·주짓수'}">${EXERCISES.filter((x) => x.cat === c).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}
       </select>
     </section>
-    <p class="hint">입력하면 자동 저장돼요. 빈 칸으로 완료를 누르면 지난번 기록(회색 숫자)이 채워져요.</p>
+    <p class="hint">입력하면 자동 저장돼요. 빈 칸으로 완료를 누르면 회색 숫자(추천 무게·지난번 기록)가 채워져요.</p>
   </main>`;
 };
 
@@ -327,8 +354,10 @@ views.routine = (id) => {
   <main class="page">
     <section class="card">
       ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}
-      <p class="muted small">${routineSets(r)}세트 · 약 ${routineMinutes(r)}분 (준비 운동 제외)</p>
+      <p class="muted small">${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분 (준비 운동 제외)</p>
       ${r.items.length ? `<button class="btn red block" data-act="start-routine" data-id="${r.id}">이 루틴으로 운동 시작</button>` : ''}
+      ${profileReady(s.profile) ? `<button class="btn ghost block" data-act="auto-sets">자동 세트 추천: ${s.profile.autoSets === false ? '꺼짐' : '켜짐'}</button>
+      <p class="muted small">${s.profile.autoSets === false ? '저장해 둔 세트 수로 시작해요.' : `세트 수는 주 ${gymDays(s)}회 기준 추천값이고, 직접 고친 운동은 그대로 둬요.`}</p>` : ''}
     </section>
     <section class="card stack">
       <label class="field"><span>이름</span><input data-bind="routine-name" value="${esc(r.name)}"></label>
@@ -339,7 +368,7 @@ views.routine = (id) => {
       <h2>운동</h2>
       ${r.items.map((it, i) => `<div class="r-item">
         <a class="r-name" href="#/ex/${it.exId}"><b>${esc(EX_BY_ID[it.exId]?.name)}</b>${it.rest ? `<small>쉬는 시간 ${restText(it.rest)}</small>` : ''}</a>
-        <input type="number" inputmode="numeric" min="1" data-bind="ritem" data-i="${i}" data-f="sets" value="${it.sets}" aria-label="세트">
+        <input type="number" inputmode="numeric" min="1" data-bind="ritem" data-i="${i}" data-f="sets" value="${setsOf(s, it)}" aria-label="세트">
         <span>×</span>
         <input data-bind="ritem" data-i="${i}" data-f="reps" value="${esc(it.reps)}" aria-label="횟수">
         <div class="r-btns">
@@ -501,6 +530,7 @@ function gainCard(s) {
       <div class="row">${num('age', '나이', p.age, 'required')}${num('heightCm', '키 cm', p.heightCm, 'required')}</div>
       <div class="row">${num('weightKg', '현재 체중 kg', currentWeight(s), 'required')}${num('goalWeightKg', '목표 체중 kg', p.goalWeightKg, 'required')}</div>
       <label class="field"><span>활동량</span><select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${p.activity === a.v ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
+      <label class="field"><span>주당 운동 횟수 (세트 추천에 사용)</span><select name="gymDays">${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${gymDays(s) === n ? 'selected' : ''}>주 ${n}회</option>`).join('')}</select></label>
       <button class="btn red block">계산하기</button>
     </form>`;
   if (!g) return `<section class="card"><h2>증량 계획</h2><p class="muted">입력하면 하루 칼로리와 주당 증량을 계산해요.</p>${form}</section>`;
@@ -791,7 +821,7 @@ const actions = {
     update((s) => {
       let wo = workoutOn(s, d);
       if (!wo) { wo = { id: uid(), date: d, name: '자유 운동', routineId: null, entries: [] }; s.workouts.push(wo); }
-      if (!wo.entries.some((e) => e.exId === el.dataset.id)) wo.entries.push(newEntry(el.dataset.id));
+      if (!wo.entries.some((e) => e.exId === el.dataset.id)) wo.entries.push(addedEntry(el.dataset.id));
     });
     woDate = null;
     toast('오늘 운동에 추가했어요');
@@ -817,7 +847,7 @@ const actions = {
         // 빈 칸이면 지난번 기록이나 이전 세트 값으로 채움
         const prev = lastSets(s, e.exId, d);
         const before = e.sets[el.dataset.si - 1];
-        if (st.w === '') st.w = before?.w || prev?.[el.dataset.si]?.w || prev?.[prev.length - 1]?.w || '';
+        if (st.w === '') st.w = before?.w || e.target?.weight || prev?.[el.dataset.si]?.w || prev?.[prev.length - 1]?.w || '';
         if (st.r === '') st.r = before?.r || prev?.[el.dataset.si]?.r || '';
       }
       st.done = !st.done;
@@ -860,6 +890,7 @@ const actions = {
     dietDate = d > today() ? today() : d;
     render();
   },
+  'auto-sets': () => update((s) => { s.profile.autoSets = s.profile.autoSets === false; }),
   'gain-edit': () => { planEdit = !planEdit; render({ keepScroll: true }); },
   'plan-toggle': () => { planOpen = !planOpen; render({ keepScroll: true }); },
   'plan-next': (el) => { planShift[el.dataset.v] = (planShift[el.dataset.v] || 0) + 1; render({ keepScroll: true }); },
@@ -968,7 +999,7 @@ const forms = {
     planEdit = false;
     update((s) => {
       const changed = currentWeight(s) !== kg;
-      Object.assign(s.profile, { sex: fd.get('sex') || 'male', age: Math.round(age), heightCm, weightKg: kg, goalWeightKg: goal, activity: v('activity') });
+      Object.assign(s.profile, { sex: fd.get('sex') || 'male', age: Math.round(age), heightCm, weightKg: kg, goalWeightKg: goal, activity: v('activity'), gymDays: v('gymDays') });
       if (changed || !s.weights.length) {
         s.weights = s.weights.filter((w) => w.date !== today());
         s.weights.push({ date: today(), kg });
@@ -1027,6 +1058,7 @@ $app.addEventListener('input', (ev) => {
     update((s) => {
       const it = s.routines.find((x) => x.id === route.arg).items[el.dataset.i];
       it[el.dataset.f] = el.dataset.f === 'sets' ? Math.max(1, parseInt(el.value, 10) || 1) : el.value;
+      if (el.dataset.f === 'sets') it.custom = true; // 직접 고친 세트 수는 추천이 덮어쓰지 않음
     }, { silent: true });
   } else if (b === 'photo-hint') {
     photo.hint = el.value;
@@ -1045,7 +1077,7 @@ $app.addEventListener('change', async (ev) => {
     const id = el.value;
     update((s) => {
       const wo = workoutOn(s, woDate || today());
-      if (!wo.entries.some((e) => e.exId === id)) wo.entries.push(newEntry(id));
+      if (!wo.entries.some((e) => e.exId === id)) wo.entries.push(addedEntry(id));
     });
   } else if (b === 'ritem-add' && el.value) {
     const id = el.value;
