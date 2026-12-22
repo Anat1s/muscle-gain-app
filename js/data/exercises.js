@@ -26,7 +26,7 @@ export const EXERCISES = [
   },
   {
     id: 'deadlift', name: '컨벤셔널 데드리프트', en: 'Conventional Deadlift', cat: 'gym', equip: '바벨',
-    muscles: ['posterior', 'back', 'legs', 'grip'],
+    muscles: ['posterior', 'back', 'legs', 'grip'], demo: 'deadlift',
     cues: ['바는 발 중앙 위, 정강이에 가깝게', '등을 편 채 바닥을 밀어내듯 당기기', '끝에서 엉덩이를 앞으로, 허리를 뒤로 젖히지 않기'],
   },
   {
@@ -36,12 +36,12 @@ export const EXERCISES = [
   },
   {
     id: 'bench-press', name: '바벨 벤치프레스', en: 'Barbell Bench Press', cat: 'gym', equip: '바벨·벤치',
-    muscles: ['chest', 'shoulders', 'arms'],
+    muscles: ['chest', 'shoulders', 'arms'], demo: 'bench-press',
     cues: ['날개뼈를 모아 내리고 발로 바닥 고정', '바는 명치~가슴 하단으로 내리기', '팔꿈치는 몸통과 45~70도'],
   },
   {
     id: 'incline-db-press', name: '인클라인 덤벨 프레스', en: 'Incline Dumbbell Press', cat: 'gym', equip: '덤벨·벤치',
-    muscles: ['chest', 'shoulders', 'arms'],
+    muscles: ['chest', 'shoulders', 'arms'], demo: 'incline-db-press',
     cues: ['벤치 각도 30도 전후', '덤벨은 가슴 위쪽 옆으로 깊게 내리기', '위에서 덤벨끼리 부딪히지 않게'],
   },
   {
@@ -51,32 +51,32 @@ export const EXERCISES = [
   },
   {
     id: 'barbell-row', name: '바벨 로우', en: 'Barbell Row', cat: 'gym', equip: '바벨',
-    muscles: ['back', 'arms', 'posterior'],
+    muscles: ['back', 'arms', 'posterior'], demo: 'barbell-row',
     cues: ['상체를 45도 정도 숙이고 등을 편 채 고정', '바를 배꼽 쪽으로 당기기', '반동 없이 천천히 내리기'],
   },
   {
     id: 'pull-up', name: '풀업', en: 'Pull-up', cat: 'gym', equip: '철봉',
-    muscles: ['back', 'arms', 'grip'],
+    muscles: ['back', 'arms', 'grip'], demo: 'pull-up',
     cues: ['어깨를 먼저 내리고 시작', '가슴을 바 쪽으로 당기기', '완전히 내려와서 다음 반복'],
   },
   {
     id: 'lat-pulldown', name: '랫풀다운', en: 'Lat Pulldown', cat: 'gym', equip: '머신',
-    muscles: ['back', 'arms'],
+    muscles: ['back', 'arms'], demo: 'lat-pulldown',
     cues: ['가슴을 들고 살짝 뒤로 기대기', '팔꿈치를 옆구리로 끌어내리기', '올라갈 때 천천히'],
   },
   {
     id: 'dips', name: '딥스', en: 'Dips', cat: 'gym', equip: '딥스 바',
-    muscles: ['chest', 'arms', 'shoulders'],
+    muscles: ['chest', 'arms', 'shoulders'], demo: 'dips',
     cues: ['어깨는 내리고 가슴을 살짝 앞으로', '팔꿈치 90도 정도까지 내리기', '어깨가 아프면 깊이를 줄이기'],
   },
   {
     id: 'leg-press', name: '레그프레스', en: 'Leg Press', cat: 'gym', equip: '머신',
-    muscles: ['legs', 'posterior'],
+    muscles: ['legs', 'posterior'], demo: 'leg-press',
     cues: ['허리가 등받이에서 뜨지 않는 깊이까지', '무릎은 발끝 방향', '무릎을 완전히 잠그지 않기'],
   },
   {
     id: 'db-lunge', name: '덤벨 런지', en: 'Dumbbell Lunge', cat: 'gym', equip: '덤벨',
-    muscles: ['legs', 'posterior', 'core'],
+    muscles: ['legs', 'posterior', 'core'], demo: 'db-lunge',
     cues: ['보폭은 넉넉하게, 상체는 세우기', '뒷무릎이 바닥에 닿기 직전까지', '앞발 뒤꿈치로 밀며 일어서기'],
   },
   {
@@ -86,7 +86,7 @@ export const EXERCISES = [
   },
   {
     id: 'triceps-extension', name: '덤벨 오버헤드 익스텐션', en: 'Overhead Triceps Extension', cat: 'gym', equip: '덤벨',
-    muscles: ['arms'],
+    muscles: ['arms'], demo: 'triceps-extension',
     cues: ['양손으로 덤벨 하나를 머리 위로', '팔꿈치는 앞을 향하게 고정', '머리 뒤로 깊게 내렸다가 펴기'],
   },
 
@@ -250,47 +250,47 @@ export const EXERCISES = [
   },
   {
     id: 'plate-pinch', name: '원판 핀치 홀드', en: 'Plate Pinch Hold', cat: 'grapple', equip: '원판',
-    muscles: ['grip'], unit: 'sec',
+    muscles: ['grip'], unit: 'sec', demo: 'plate-pinch',
     cues: ['매끈한 면이 바깥으로 오게 원판 2장을 맞대기', '손가락과 엄지로 꼬집듯 잡고 버티기', '시간(초)으로 기록'],
   },
   {
     id: 'neck-flexion', name: '원판 넥 플렉션', en: 'Plate Neck Flexion', cat: 'grapple', equip: '원판·벤치',
-    muscles: ['neck'],
+    muscles: ['neck'], demo: 'neck-flexion',
     cues: ['벤치에 누워 이마에 수건+가벼운 원판', '턱을 가슴 쪽으로 천천히 당기기', '처음엔 아주 가볍게, 반동 금지'],
   },
   {
     id: 'neck-extension', name: '원판 넥 익스텐션', en: 'Plate Neck Extension', cat: 'grapple', equip: '원판·벤치',
-    muscles: ['neck'],
+    muscles: ['neck'], demo: 'neck-extension',
     cues: ['벤치에 엎드려 뒤통수에 수건+원판', '천천히 고개를 들어 올리기', '통증이 있으면 즉시 중단'],
   },
   {
     id: 'farmers-carry', name: '파머스 캐리', en: "Farmer's Carry", cat: 'grapple', equip: '덤벨',
-    muscles: ['grip', 'core', 'back'], unit: 'sec',
+    muscles: ['grip', 'core', 'back'], unit: 'sec', demo: 'farmers-carry',
     cues: ['무거운 덤벨을 양손에', '어깨를 내리고 몸을 세운 채 걷기', '시간(초)으로 기록'],
   },
   {
     id: 'zercher-squat', name: '저처 스쿼트', en: 'Zercher Squat', cat: 'grapple', equip: '바벨',
-    muscles: ['legs', 'core', 'back'],
+    muscles: ['legs', 'core', 'back'], demo: 'zercher-squat',
     cues: ['바를 팔꿈치 안쪽에 걸어 가슴 앞에', '상체를 세운 채 깊게 앉기', '상대를 들어올리는 자세와 비슷'],
   },
   {
     id: 'db-snatch', name: '원암 덤벨 스내치', en: 'One-arm Dumbbell Snatch', cat: 'grapple', equip: '덤벨',
-    muscles: ['posterior', 'shoulders', 'back'],
+    muscles: ['posterior', 'shoulders', 'back'], demo: 'db-snatch',
     cues: ['엉덩이를 폭발적으로 펴며 시작', '덤벨을 몸 가까이로 끌어올리기', '머리 위에서 팔을 펴고 받기'],
   },
   {
     id: 'turkish-getup', name: '터키시 겟업', en: 'Turkish Get-up', cat: 'grapple', equip: '덤벨·케틀벨',
-    muscles: ['core', 'shoulders', 'legs'],
+    muscles: ['core', 'shoulders', 'legs'], demo: 'turkish-getup',
     cues: ['누운 자세에서 한 손으로 무게를 위로', '시선은 무게에, 단계별로 천천히 일어서기', '양쪽 번갈아'],
   },
   {
     id: 'towel-pullup', name: '수건 풀업', en: 'Towel Pull-up', cat: 'grapple', equip: '철봉·수건',
-    muscles: ['back', 'grip', 'arms'],
+    muscles: ['back', 'grip', 'arms'], demo: 'towel-pullup',
     cues: ['철봉에 수건 2개를 걸고 잡기', '도복 깃을 잡는 그립 강화', '어려우면 매달리기(초)부터'],
   },
   {
     id: 'db-thruster', name: '덤벨 스러스터', en: 'Dumbbell Thruster', cat: 'grapple', equip: '덤벨',
-    muscles: ['legs', 'shoulders', 'core'],
+    muscles: ['legs', 'shoulders', 'core'], demo: 'db-thruster',
     cues: ['덤벨을 어깨에 두고 스쿼트', '일어서는 힘으로 머리 위까지 밀기', '체력 훈련용으로 쉬는 시간 짧게'],
   },
 ];

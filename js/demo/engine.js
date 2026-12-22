@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from '../../vendor/three/addons/RoomEnvironment.js';
 import { Mannequin } from './mannequin.js';
 import { makeGear, makeCable } from './gear.js';
+import { TARGETS } from './muscles.js';
 
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -76,6 +77,7 @@ function makeMaterials() {
     pad: new THREE.MeshStandardMaterial({ color: 0x26272c, metalness: 0, roughness: 0.62 }),
     frame: new THREE.MeshStandardMaterial({ color: 0x3b3d44, metalness: 0.55, roughness: 0.42 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1d1e22, metalness: 0.3, roughness: 0.6 }),
+    cloth: new THREE.MeshStandardMaterial({ color: 0xc9ccd4, metalness: 0, roughness: 0.95 }),
     trim: new THREE.MeshStandardMaterial({ color: 0xa3131a, metalness: 0.25, roughness: 0.45 }),
   };
 }
@@ -121,6 +123,14 @@ function makeProp(type, mats, opt = {}) {
       head.position.x = s * (0.08 + 0.037 * k);
       g.add(head);
     }
+  } else if (type === 'pinch') { // 맞댄 원판 두 장 (매끈한 면이 바깥)
+    for (const s of [1, -1]) {
+      const r = opt.r || 0.16;
+      const disk = cast(new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.022, 48), s > 0 ? mats.plate : mats.plateRed));
+      disk.rotation.x = Math.PI / 2;
+      disk.position.z = s * 0.0115;
+      g.add(disk);
+    }
   } else if (type === 'plate') {
     const disk = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.035, 56), mats.plate));
     disk.rotation.x = Math.PI / 2;
@@ -132,6 +142,13 @@ function makeProp(type, mats, opt = {}) {
       const slot = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.09, 0.04), mats.rubber);
       slot.position.x = s * 0.15;
       g.add(slot);
+    }
+    if (opt.r) g.scale.set(opt.r / 0.221, opt.r / 0.221, 1); // 작은 원판
+    if (opt.towel) { // 머리와 원판 사이에 접어 댄 수건
+      const cloth = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.016, 32), mats.cloth));
+      cloth.rotation.x = Math.PI / 2;
+      cloth.position.z = opt.towel * 0.026;
+      g.add(cloth);
     }
   }
   return g;
@@ -152,9 +169,10 @@ class Props {
       scene.add(this.cable.group);
       return;
     }
-    if (spec.type === 'dumbbells' && spec.hand) this.items = [makeProp('dumbbell', mats)];
+    if (spec.type === 'pinch') this.items = [makeProp('pinch', mats, spec), makeProp('pinch', mats, spec)];
+    else if (spec.type === 'dumbbells' && spec.hand) this.items = [makeProp('dumbbell', mats)];
     else if (spec.type === 'dumbbells') {
-      this.items = [makeProp('dumbbell', mats), makeProp('dumbbell', mats)];
+      this.items = [makeProp('dumbbell', mats, spec), makeProp('dumbbell', mats, spec)];
     } else {
       this.items = [makeProp(spec.type, mats, spec)];
     }
@@ -172,6 +190,24 @@ class Props {
         g.position.copy(mq.pts[`hand${k}`]);
         g.quaternion.setFromUnitVectors(_xA, _a.copy(mq.arm[k].f).normalize());
       });
+    } else if (s.type === 'pinch') { // 손가락과 엄지 사이에서 아래로 매달림
+      ['L', 'R'].forEach((k, i) => {
+        const a = mq.arm[k];
+        const g = this.items[i];
+        g.position.copy(a.wr).addScaledVector(a.hd, 0.1 + (s.r || 0.16)).addScaledVector(a.palm, 0.036);
+        g.quaternion.setFromUnitVectors(_c.set(0, 0, 1), _a.copy(a.palm));
+      });
+    } else if (s.type === 'dumbbell' && s.follow) { // 두 손바닥으로 받친 덤벨 (세로)
+      const g = this.items[0];
+      _a.addVectors(mq.arm.L.palm, mq.arm.R.palm).normalize();
+      _b.addVectors(mq.arm.L.hd, mq.arm.R.hd).normalize();
+      g.position.addVectors(mq.arm.L.wr, mq.arm.R.wr).multiplyScalar(0.5).addScaledVector(_b, s.follow[0]).addScaledVector(_a, s.follow[1]);
+      g.quaternion.setFromUnitVectors(_xA, _a);
+    } else if (s.type === 'barbell' && s.hold === 'elbow') { // 팔꿈치 안쪽에 걸친 바벨
+      const g = this.items[0];
+      const p = ['L', 'R'].map((k, i) => (i ? _b : _c).copy(mq.arm[k].el).addScaledVector(mq.arm[k].bend, -(s.gap || 0.06)));
+      g.position.addVectors(p[0], p[1]).multiplyScalar(0.5);
+      g.quaternion.setFromUnitVectors(_xA, _a.subVectors(p[0], p[1]).normalize());
     } else if (s.type === 'dumbbell') { // 두 손으로 받친 덤벨 하나 (가슴 기준 위치)
       const g = this.items[0];
       mq.chest.localToWorld(g.position.fromArray(s.at));
@@ -192,7 +228,7 @@ class Props {
       const g = this.items[0];
       g.position.addVectors(L, R).multiplyScalar(0.5);
       _a.subVectors(L, R).normalize(); // x
-      _c.fromArray(s.normal || [0, 0, 1]).transformDirection(mq.chest.matrixWorld); // z 후보
+      _c.fromArray(s.normal || [0, 0, 1]).transformDirection((s.of === 'head' ? mq.head : mq.chest).matrixWorld); // z 후보
       _c.addScaledVector(_a, -_c.dot(_a)).normalize();
       _b.crossVectors(_c, _a); // y
       _mat4.makeBasis(_a, _b, _c);
@@ -560,6 +596,7 @@ export class DemoPlayer {
     this.mats = makeMaterials();
     this.mq = new Mannequin();
     this.mq.grip = demo.grip || null;
+    this.mq.targets = TARGETS[demo.id];
     scene.add(this.mq.group);
     this.loaded = false;
     this.container.classList.add('demo-loading');
@@ -662,18 +699,20 @@ export class DemoPlayer {
   fitCameras() {
     const cam = this.camera;
     const keep = this.mq.pose;
-    const names = ['headTop', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeTipL', 'toeTipR'];
+    const all = ['headTop', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeTipL', 'toeTipR'];
     const wide = this.w / this.h > 0.85;
     this.fits = [-1, ...this.steps.keys()].map((i) => {
       const cs = this.cameraFor(i);
       const st = this.steps[Math.max(0, i)];
       const pts = [];
+      const names = st.focus && i >= 0 ? st.focus : all; // focus: 이 부위만 크게 보여 줌
       const n = i < 0 ? 1 : 7;
       for (let k = 0; k < n; k++) {
         this.mq.apply(samplePose(st.kfs, (k / Math.max(1, n - 1)) * st.kfs[st.kfs.length - 1].t));
         for (const m of names) pts.push(this.mq.pts[m].clone());
-        if (this.demo.prop?.type === 'barbell') {
-          const mid = this.mq.pts.handL.clone().add(this.mq.pts.handR).multiplyScalar(0.5);
+        if (this.demo.prop?.type === 'barbell' && names === all) {
+          const elbow = this.demo.prop.hold === 'elbow';
+          const mid = this.mq.pts[elbow ? 'elbowL' : 'handL'].clone().add(this.mq.pts[elbow ? 'elbowR' : 'handR']).multiplyScalar(0.5);
           for (const e of [-0.72, 0.72]) for (const y of [-0.2, 0.2]) pts.push(mid.clone().add(new THREE.Vector3(e, y, 0)));
         }
       }
@@ -699,7 +738,7 @@ export class DemoPlayer {
         const half = (dist * Math.tan((cam.fov / 2) * DEG)) / cam.zoom;
         tgt.addScaledVector(right, ((b.x0 + b.x1 - box.x0 - box.x1) / 2) * half * cam.aspect);
         tgt.addScaledVector(up, ((b.y0 + b.y1 - box.y0 - box.y1) / 2) * half);
-        dist = THREE.MathUtils.clamp(dist * k, 4.4, 9.5);
+        dist = THREE.MathUtils.clamp(dist * k, names === all ? 4.4 : 1.9, 9.5);
       }
       return { pos: tgt.clone().addScaledVector(dir, dist).toArray(), target: tgt.toArray(), drift: cs.drift ?? 0.06 };
     });
@@ -843,6 +882,7 @@ export class DemoPlayer {
     this.ro.disconnect();
     document.removeEventListener('visibilitychange', this.onVis);
     this.markers.forEach((m) => m.dispose());
+    this.gear.forEach((g) => g.dispose?.());
     this.scene.traverse((o) => {
       if (o.geometry && o.geometry !== SPHERE && !o.isSkinnedMesh) o.geometry.dispose();
     });

@@ -141,6 +141,11 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
 .demo-chip small { color: var(--muted); font-size: 12px; }
 
 .demo-wrap { position: relative; }
+.targets { padding: 10px 16px 0; font-size: 13.5px; line-height: 1.5; }
+.targets p { margin: 2px 0; }
+.targets i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: #1fcf5a; }
+.targets i.sub { background: #9fdcb2; }
+.targets b { margin-right: 8px; }
 .demo-box { width: 100%; height: min(68vh, 560px); }
 .demo-toggle {
   position: absolute; right: 10px; bottom: 12px; width: 34px; height: 34px; border-radius: 50%;

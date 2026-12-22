@@ -96,6 +96,10 @@ const GEAR = {
     const ph = s.pulley - 0.0;
     wheel.position.set(0, ph, 0.13);
     g.add(wheel, box(0.05, 0.13, 0.17, m.frame, [0, ph + 0.03, 0.06]), box(0.33, 0.05, 0.05, m.frame, [0, ph + 0.03, 0]));
+    if (s.reach) { // 머리 위로 뻗은 팔
+      wheel.position.set(0, H - 0.05, s.reach);
+      g.add(box(0.07, 0.07, s.reach + 0.06, m.frame, [0, H + 0.03, s.reach / 2]));
+    }
     g.position.set(x, 0, z);
     g.rotation.y = (s.yaw || 0) * DEG;
     return { group: g };
@@ -112,6 +116,121 @@ const GEAR = {
     }
     g.add(box(1.24, 0.06, 0.06, m.frame, [0, y, -0.52]), box(1.24, 0.05, 0.06, m.frame, [0, 0.025, -0.52]));
     return { group: g };
+  },
+  // 딥스 바: 높이 y, 좌우 간격 x, 앞뒤 길이
+  dipbars(s, m) {
+    const g = new THREE.Group();
+    const { x, y } = s;
+    for (const e of [1, -1]) {
+      g.add(rod([e * x, y, -0.62], [e * x, y, 0.34], 0.0165, m.metal), box(0.06, y - 0.02, 0.06, m.frame, [e * x, (y - 0.02) / 2, -0.6]),
+        box(0.07, 0.05, 0.95, m.frame, [e * x, 0.025, -0.3]));
+      const cap = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 16), m.trim);
+      cap.rotation.x = Math.PI / 2; cap.position.set(e * x, y, 0.345);
+      g.add(cap);
+    }
+    g.add(box(x * 2, 0.06, 0.06, m.frame, [0, y * 0.6, -0.6]), box(x * 2, 0.05, 0.06, m.frame, [0, 0.025, -0.72]));
+    return { group: g };
+  },
+  // 랫풀다운 좌석: 앉는 쿠션(높이 h) + 허벅지 롤러(roll: [y, z])
+  stool(s, m) {
+    const g = new THREE.Group();
+    const { h, z = 0, roll, back } = s;
+    const p = pad(0.34, 0.075, 0.38, m.pad);
+    p.position.set(0, h - 0.0375, z);
+    const r = roller(0.05, 0.5, m.pad);
+    r.position.set(0, roll[0], roll[1]);
+    g.add(p, r, box(0.07, h - 0.075, 0.07, m.frame, [0, (h - 0.075) / 2, z]), box(0.08, 0.05, back - z + 0.2, m.frame, [0, 0.05, (back + z) / 2]),
+      box(0.5, 0.05, 0.07, m.frame, [0, 0.025, z - 0.14]), box(0.05, 0.05, back - roll[1], m.frame, [0, roll[0] + 0.02, (back + roll[1]) / 2]));
+    return { group: g };
+  },
+  // 45도 레그프레스: 발판(발을 따라 움직임)과 레일. dir = 미는 방향, hip = 고관절 위치
+  legpress(s, m) {
+    const g = new THREE.Group();
+    const d = vec([0, ...s.dir]).normalize();
+    const n = new THREE.Vector3(0, -d.z, d.y); // 레일 아래쪽
+    const hip = vec(s.hip);
+    const tilt = Math.atan2(d.y, d.z);
+    const at = (a, b, x = 0) => hip.clone().addScaledVector(d, a).addScaledVector(n, b).setX(x).toArray();
+    for (const e of [1, -1]) {
+      g.add(rod(at(0.18, 0.3, e * 0.3), at(1.32, 0.3, e * 0.3), 0.024, m.metal));
+      const top = at(1.32, 0.3, e * 0.3);
+      const low = at(0.18, 0.3, e * 0.3);
+      g.add(box(0.06, top[1], 0.06, m.frame, [e * 0.3, top[1] / 2, top[2]]), box(0.06, low[1], 0.06, m.frame, [e * 0.3, low[1] / 2, low[2]]),
+        box(0.07, 0.05, top[2] - low[2] + 0.7, m.frame, [e * 0.3, 0.025, (top[2] + low[2]) / 2 - 0.2]));
+    }
+    const top = at(1.32, 0.3);
+    g.add(box(0.66, 0.06, 0.06, m.frame, top), box(0.66, 0.05, 0.07, m.frame, [0, 0.025, top[2]]));
+    const sled = new THREE.Group();
+    const plate = box(0.56, 0.46, 0.03, m.dark, [0, 0.03, 0.015]);
+    sled.add(plate, box(0.5, 0.012, 0.004, m.trim, [0, 0.2, -0.002]), box(0.66, 0.07, 0.07, m.frame, [0, -0.26, 0.06]));
+    for (const e of [1, -1]) {
+      sled.add(box(0.05, 0.5, 0.05, m.frame, [e * 0.22, -0.02, 0.055]), rod([e * 0.3, -0.05, 0.1], [e * 0.52, -0.05, 0.1], 0.024, m.metal));
+      for (let i = 0; i < 2; i++) {
+        const w = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 40), i ? m.trim : m.plate || m.dark);
+        w.rotation.z = Math.PI / 2; w.position.set(e * (0.37 + i * 0.045), -0.05, 0.1);
+        sled.add(w);
+      }
+    }
+    sled.rotation.x = -tilt;
+    g.add(sled);
+    const c = new THREE.Vector3();
+    return {
+      group: g,
+      update(mq) { // 발바닥에 붙어서 움직임
+        c.addVectors(mq.leg.L.an, mq.leg.R.an).multiplyScalar(0.5).setX(0);
+        const a = c.sub(hip).dot(d) + 0.082;
+        sled.position.copy(hip).addScaledVector(d, a).addScaledVector(n, -(s.lift ?? 0.05));
+      },
+    };
+  },
+  // 철봉에 걸친 수건 두 장: 손이 잡는 높이보다 아래까지 늘어짐
+  towels(s, m) {
+    const g = new THREE.Group();
+    const cloth = new THREE.MeshStandardMaterial({ color: 0xc9ccd4, roughness: 0.95 });
+    for (const e of [1, -1]) {
+      const pts = [[0.012, s.grip - 0.16], [0.012, s.grip], [0.017, s.y - 0.1], [0.021, s.y], [0, s.y + 0.021], [-0.021, s.y], [-0.017, s.y - 0.1], [-0.012, s.grip], [-0.014, s.grip - 0.11]]
+        .map(([z, y]) => new THREE.Vector3(e * s.x, y, z));
+      // 위쪽은 넓은 천, 손 쪽은 말아 쥔 모양
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      const n = 60;
+      const pos = [];
+      const idx = [];
+      const K = 10;
+      for (let i = 0; i <= n; i++) {
+        const p = curve.getPoint(i / n);
+        const t = curve.getTangent(i / n);
+        const k = Math.min(1, Math.abs(p.y - s.grip) / 0.22);
+        const w = 0.016 + 0.034 * k * k; // 반폭
+        const h = 0.011 - 0.005 * k;
+        const nz = new THREE.Vector3(0, -t.z, t.y);
+        for (let j = 0; j < K; j++) {
+          const a = (j / K) * Math.PI * 2;
+          pos.push(p.x + Math.cos(a) * w, p.y + nz.y * Math.sin(a) * h, p.z + nz.z * Math.sin(a) * h);
+          if (i < n) { const [q, r] = [i * K + j, i * K + ((j + 1) % K)]; idx.push(q, r, q + K, r, r + K, q + K); }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      cloth.side = THREE.DoubleSide;
+      g.add(mesh(geo, cloth));
+    }
+    return { group: g, dispose: () => cloth.dispose() };
+  },
+  // 걷는 동작용 바닥 줄: 자세의 belt 값(m)만큼 뒤로 흘러감
+  track(s, m) {
+    const g = new THREE.Group();
+    const bars = Array.from({ length: 9 }, () => { const o = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.004, 0.03), new THREE.MeshBasicMaterial({ color: 0x6d1216, transparent: true })); g.add(o); return o; });
+    const gap = 0.3;
+    return {
+      group: g,
+      update(mq) {
+        const off = (((mq.pose.belt || 0) % gap) + gap) % gap;
+        bars.forEach((o, i) => { const z = (i - 4) * gap - off + gap / 2; o.position.set(0, 0.002, z); o.material.opacity = 0.75 * Math.max(0, 1 - (z / 1.25) ** 2); });
+      },
+      dispose: () => bars.forEach((o) => o.material.dispose()),
+    };
   },
   // 발판
   block(s, m) {

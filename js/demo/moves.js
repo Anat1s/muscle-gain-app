@@ -1,91 +1,9 @@
-// 부위별 보강 운동 시연 29개
+// 부위별 보강 운동 시연 29개 (나머지는 moves2.js, demos.js)
 // 각 동작은 pose(u) 하나로 정의: u = 0(시작) → 1(끝). sweep()이 촘촘한 키프레임으로 바꿔 관절이 호를 그리며 움직임
-// 좌표와 markers 설명은 demos.js, 기구 종류는 gear.js 참고
-const DEG = Math.PI / 180;
-const { sin, cos } = Math;
-const mix = (a, b, t) => a + (b - a) * t;
-const mixV = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
-const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
-const add = (...vs) => vs[0].map((_, i) => vs.reduce((t, v) => t + v[i], 0));
-const mul = (v, k) => v.map((x) => x * k);
-const mirror = (v) => [-v[0], v[1], v[2]];
-const rotX = (v, deg) => { const [c, s] = [cos(deg * DEG), sin(deg * DEG)]; return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; };
-
-const EASE = {
-  inOut: (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)),
-  out: (t) => 1 - (1 - t) ** 2,
-};
-// pose(u)를 a → b 로 움직이는 키프레임
-function sweep(pose, a, b, dur, ease = 'inOut', n = 24) {
-  return Array.from({ length: n + 1 }, (_, i) => ({ t: (i / n) * dur, ease: 'linear', ...pose(mix(a, b, EASE[ease](i / n))) }));
-}
-
-// ---------- 팔 ----------
-const UA = 0.3; // 위팔 길이
-const FA = 0.355; // 팔꿈치 → 쥔 물건
-const SH = { chest: [0.2, 0.15, 0], hang: [0, 0, 0] };
-// 위팔 방향 u, 아래팔 방향 f 로 손 위치와 팔꿈치 방향을 구함 (왼팔 기준)
-function arm(space, u, f, extra = {}, fa = FA) {
-  const e = mul(norm(u), UA);
-  const v = add(e, mul(norm(f), fa));
-  const n = norm(v);
-  const k = e[0] * n[0] + e[1] * n[1] + e[2] * n[2];
-  return { space, p: add(SH[space], v), pole: norm(add(e, mul(n, -k))), ...extra };
-}
-const flip = (h) => ({ ...h, p: mirror(h.p), pole: mirror(h.pole), ...(h.hd ? { hd: mirror(h.hd), palm: mirror(h.palm) } : {}) });
-const both = (h) => ({ handL: h, handR: flip(h) });
-const at = (space, p, pole, extra = {}) => ({ space, p, pole, ...extra });
-
-// ---------- 몸통 / 다리 ----------
-// 골반 → 가슴 위치 계산 (어깨 높이를 알아야 할 때)
-function chestAt(pose) {
-  const p1 = pose.pelvis[0];
-  const p2 = p1 + (pose.spine?.[0] || 0);
-  const p3 = p2 + (pose.chest?.[0] || 0);
-  return { at: add(pose.root, rotX([0, 0.12, 0], p1), rotX([0, 0.22, 0], p2)), pitch: p3 };
-}
-const shoulderAt = (pose) => { const c = chestAt(pose); return add(c.at, rotX([0, 0.15, 0], c.pitch)); };
-const rootFromHip = (hip, pitch) => add(hip, rotX([0, 0.07, 0], pitch));
-const feet = (x, y, z, extra = {}) => ({ footL: [x, y, z], footR: [-x, y, z], ...extra });
-const knees = (p) => ({ kneePoleL: p, kneePoleR: mirror(p) });
-const yaws = (a) => ({ footYawL: a, footYawR: -a });
-const pitches = (a) => ({ footPitchL: a, footPitchR: a });
-
-// ---------- 카메라 ----------
-const cam = (pos, target) => ({ pos, target });
-const CAM = {
-  front34: cam([2.3, 1.55, 4.9], [0, 1.02, 0]),
-  side34: cam([4.3, 1.75, 3.0], [0, 1.05, 0]),
-  side: cam([5.3, 1.35, 1.0], [0, 0.98, 0]),
-  back34: cam([-2.8, 1.8, -4.5], [0, 1.05, 0]),
-  upper: cam([2.0, 1.8, 4.8], [0, 1.15, 0]),
-  press: cam([0.9, 1.75, 5.9], [0, 1.3, 0]),
-  bench: cam([4.6, 2.1, 3.6], [0, 0.75, -0.2]),
-  benchSide: cam([5.9, 1.55, 0.6], [0, 0.78, -0.25]),
-  benchHigh: cam([3.0, 3.5, 3.9], [0, 0.72, -0.2]),
-  low34: cam([4.4, 1.3, 3.9], [0, 0.55, 0]),
-  cable: cam([4.6, 1.8, 3.4], [0, 1.1, 0.35]),
-};
-
-// ---------- 표시 ----------
-const trail = (at_, label, labelOffset = [0.2, 0.04, 0]) => ({ type: 'trail', at: at_, ...(label ? { label, labelColor: 'red', labelOffset } : {}) });
-const dot = (at_, label, labelOffset, extra = {}) => ({ type: 'dot', at: at_, size: 0.09, label, labelOffset, ...extra });
-const core = (label, labelOffset = [0.48, 0, 0]) => ({ type: 'ring', at: 'pelvis', floor: false, r: 0.3, ellipse: 0.8, dy: 0.12, label, labelColor: 'red', labelOffset, delay: 0.2 });
-const line = (from, to, label, labelOffset, extra = {}) => ({ type: 'line', from, to, label, labelOffset, delay: 0.2, ...extra });
-
-// 두 단계(들기 / 내리기)로 된 기본 틀
-function two(d, pose, up, down) {
-  const step = (s, a, b) => ({
-    title: s[0], sub: s[1], tag: s.tag, camera: s.cam, hold: s.hold, keys: sweep(pose, a, b, s.t, s.ease), markers: s.m || [],
-  });
-  return { ...d, steps: [step(up, 0, 1), step(down, 1, 0)] };
-}
-const S = (title, sub, t, camera, m, extra = {}) => Object.assign([title, sub], { t, cam: camera, m, ...extra });
-
-const PRONATED = [-1, 0, 0]; // 엄지가 안쪽
-const SUPINATED = [1, 0, 0]; // 엄지가 바깥쪽
-const FORWARD = [0, 0, 1];
-const STAND = { root: [0, 1.004, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] };
+// 좌표와 markers 설명은 demos.js, 기구 종류는 gear.js, 공용 도구는 pose-kit.js 참고
+import {
+  DEG, mix, mixV, norm, add, mul, rotX, sweep, arm, flip, both, at, shoulderAt, rootFromHip, feet, knees, yaws, pitches, cam, CAM, trail, dot, core, line, two, S, PRONATED, SUPINATED, FORWARD, STAND, sin, cos,
+} from './pose-kit.js';
 
 const list = [];
 
@@ -182,11 +100,11 @@ S('CURL', '팔꿈치만 굽히며 손바닥을 위로 돌리기', 1.5, cam([4.8,
 S('STRETCH', '맨 아래에서 이두를 충분히 늘리기', 2.6, cam([3.0, 1.7, 4.6], [0, 0.8, 0]), [dot('handL', 'FULL STRETCH', [0.1, -0.13, 0.1], { labelColor: 'red' })])));
 
 // 벤치에 누운 자세
-const LIE = {
+export const LIE = {
   root: [0, 0.583, 0], pelvis: [-90, 0, 0], spine: [-2, 0, 0], chest: [2, 0, 0], neck: [4, 0, 0], head: [2, 0, 0],
   ...feet(0.23, 0.08, 0.44), ...knees([0.35, 0.8, 1]), ...yaws(16),
 };
-const FLAT = [{ type: 'bench', h: 0.44, len: 1.24, at: [0, 0, -0.42] }];
+export const FLAT = [{ type: 'bench', h: 0.44, len: 1.24, at: [0, 0, -0.42] }];
 list.push(two({
   id: 'close-grip-bench', title: 'CLOSE-GRIP', subtitle: 'BENCH PRESS',
   grip: { hand: 'bar', thumb: PRONATED, exact: true }, prop: { type: 'barbell' }, gear: FLAT, base: LIE, introCamera: CAM.bench,

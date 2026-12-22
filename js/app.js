@@ -13,6 +13,7 @@ import {
 } from './analysis.js';
 import { lineChart, barChart } from './charts.js';
 import { DEMOS } from './demo/demos.js';
+import { TARGETS, MUSCLE_KO } from './demo/muscles.js';
 
 const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -205,10 +206,17 @@ views.ex = (id) => {
   if (!e) return `${header('운동', { back: '#/library' })}<main class="page"><p>운동을 찾을 수 없어요.</p></main>`;
   return `${header(e.name, { back: '#/library' })}
   <main class="page">
-    ${e.demo ? `<div class="demo-wrap"><div id="demo" class="demo-box"></div><button class="demo-toggle" data-act="demo-toggle" aria-label="재생/정지">Ⅱ</button></div>` : ''}
+    ${e.demo ? `<div class="demo-wrap"><div id="demo" class="demo-box"></div><button class="demo-toggle" data-act="demo-toggle" aria-label="재생/정지">Ⅱ</button></div>${targetLegend(e.demo)}` : ''}
     <div id="ex-body">${exBody(e)}</div>
   </main>`;
 };
+// 마네킹에 칠한 초록색이 어느 근육인지 글로도 표시
+function targetLegend(demo) {
+  const t = TARGETS[demo];
+  if (!t) return '';
+  const row = (cls, name, list) => (list.length ? `<p><i class="${cls}"></i><b>${name}</b>${list.map((m) => MUSCLE_KO[m]).join(' · ')}</p>` : '');
+  return `<div class="targets">${row('main', '타겟', t.main)}${row('sub', '보조', t.sub)}</div>`;
+}
 function exBody(e) {
   const s = load();
   const url = s.videos[e.id] || '';

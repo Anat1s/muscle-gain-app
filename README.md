@@ -3,7 +3,7 @@
 체중 증량을 위한 운동 루틴, 3D 동작 시연, 식단 기록, 진행 분석을 하나로 묶은 폰 앱(PWA)입니다.
 
 - **운동**: 일반 헬스 + 레슬링·주짓수식 보강 운동(원판·덤벨·목·그립). 운동마다 유튜브 영상 링크를 저장해 앱 안에서 재생.
-- **3D 시연**: 마네킹이 단계별로 동작을 보여주고, 바닥 링·궤적·라벨로 포인트를 표시. 운동 35개 (`js/demo/`).
+- **3D 시연**: 마네킹이 단계별로 동작을 보여주고, 타겟 근육은 초록색(주 타겟은 진하게, 보조는 연하게), 바닥 링·궤적·라벨로 포인트를 표시. 운동 54개 전부 (`js/demo/`).
 - **루틴**: 어깨·팔·가슴·등·하체·전신으로 나눈 루틴 14개 (`js/data/routines.js`). 자유롭게 수정하고 요일을 정할 수 있음.
 - **기록**: 요일별 루틴, 세트·무게·횟수, 지난번 기록 표시.
 - **식단**: 목표 칼로리·단백질(Mifflin-St Jeor + 증량 칼로리), 음식 기록.
@@ -24,7 +24,8 @@ python3 -m http.server 8000   # http://localhost:8000
 - 3D 시연 미리보기: `tools/demo-preview.html?id=back-squat`
 - 마네킹 확대 보기: `tools/body-preview.html?a=25&d=1.6&y=1.4` (a 각도, d 거리, y 높이, `bind=1` 기본 자세)
 - 마네킹 모델: `models/mannequin.glb`. 근육·뼈·힘줄 약 140개를 코드로 조각해서 만든 자체 제작 모델이고, 원본은 `tools/sculpt/`, 다시 만들 때는 `tools/sculpt/build.sh`
-- 시연 추가: `js/demo/moves.js`(시작·끝 자세만 정하는 간단한 방식) 또는 `js/demo/demos.js`에 키프레임과 표시, 손 쥐는 방향(`grip`)을 정의하고 `js/data/exercises.js`의 운동에 `demo` id 연결. 벤치·케이블 같은 기구는 `js/demo/gear.js`
+- 초록색 타겟: 운동별 근육은 `js/demo/muscles.js`의 표에서 정하고, 마네킹 어느 부분이 어느 근육인지는 `models/muscles.bin`(`tools/sculpt/muscles.py`가 만듦)에 있음
+- 시연 추가: `js/demo/moves.js`·`moves2.js`(시작·끝 자세만 정하는 간단한 방식) 또는 `js/demo/demos.js`에 키프레임과 표시, 손 쥐는 방향(`grip`)을 정의하고 `js/data/exercises.js`의 운동에 `demo` id 연결. 벤치·케이블 같은 기구는 `js/demo/gear.js`
 - 파일을 바꾸면 `sw.js`의 `VERSION`을 올려야 설치된 앱이 새 버전을 받습니다.
 
 - 기본 루틴을 추가하면 `js/store.js`의 `VERSION`과 `migrate()`도 고쳐야 이미 쓰던 사람에게 들어갑니다.

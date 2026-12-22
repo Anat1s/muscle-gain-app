@@ -16,3 +16,4 @@ cd "$WORK"
 wait $b; wait $s
 "$PY" rig.py                         # 3. 뼈대·가중치를 붙여 GLB로 저장
 cp mannequin.glb "$SRC/../../models/mannequin.glb"
+"$PY" muscles.py "$SRC/../../models/mannequin.glb"   # 4. 정점마다 어느 근육인지 (시연의 초록색 타겟 표시용)

@@ -16,11 +16,15 @@
   letter-spacing: 0.22em;
   color: #f1f1f3;
   white-space: nowrap;
-  text-shadow: 0 0 6px rgba(0,0,0,.8);
+  text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 7px rgba(0,0,0,.9); /* 초록색 근육 위에서도 읽히게 */
   transition: opacity .2s;
 }
-.demo-label.red { color: #ff3b42; text-shadow: 0 0 8px rgba(255,40,40,.35); }
+.demo-label.red { color: #ff4a50; }
 
+.demo-canvas::after { /* 마네킹이 제목 뒤로 지나가도 글자가 읽히게 */
+  content: ''; position: absolute; inset: 0 0 auto; height: 27%; pointer-events: none;
+  background: linear-gradient(rgba(8,8,10,.72), rgba(8,8,10,.5) 55%, transparent);
+}
 .demo-head { position: absolute; left: 0; right: 0; top: 7%; text-align: center; pointer-events: none; padding: 0 12px; }
 .demo-intro, .demo-step { position: absolute; left: 0; right: 0; opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
 .demo-intro.show, .demo-step.show { opacity: 1; transform: none; transition: opacity .4s .2s, transform .4s .2s; } /* 앞 글자가 사라진 뒤 나타남 */

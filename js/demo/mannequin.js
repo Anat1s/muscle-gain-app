@@ -3,6 +3,7 @@
 // - 기준: 미터, +Z를 바라봄, 왼쪽 = +X
 // - 팔다리는 2관절 IK, 관절마다 절반만 도는 보조뼈를 넣어 굽혀도 찌그러지지 않게 함
 import * as THREE from 'three';
+import { MUSCLE_IDS } from './muscles.js';
 
 const DEG = Math.PI / 180;
 export const LEN = { upperArm: 0.3, forearm: 0.27, thigh: 0.44, shin: 0.43 };
@@ -11,6 +12,7 @@ export const HIP = [0.095, -0.07, 0]; // 골반 노드 기준
 const CLAV = [0.02, 0.18, 0.03]; // 쇄골이 도는 중심 (가슴 노드 기준)
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 const MODEL_URL = new URL('../../models/mannequin.glb', import.meta.url);
+const MUSCLE_URL = new URL('../../models/muscles.bin', import.meta.url); // 정점마다 어느 근육인지 (tools/sculpt/muscles.py)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -82,16 +84,63 @@ export function loadModel() {
   return modelPromise;
 }
 
+// 근육 지도. 못 받아도 시연은 색 없이 그대로 나옴
+let musclePromise = null;
+function loadMuscles() {
+  if (!musclePromise) {
+    musclePromise = fetch(MUSCLE_URL)
+      .then((r) => { if (!r.ok) throw new Error(`근육 지도 오류 (${r.status})`); return r.arrayBuffer(); })
+      .then((b) => new Uint8Array(b))
+      .catch((e) => { musclePromise = null; console.warn(e); return null; });
+  }
+  return musclePromise;
+}
+// 근육 번호 → 색 진하기(0~1). 경계가 톱니처럼 보이지 않게 이웃 정점과 섞음
+function targetLevels(ids, index, level) {
+  const n = ids.length;
+  let a = Float32Array.from(ids, (i) => level[i]);
+  if (a.some((x) => x > 0)) {
+    const cnt = new Float32Array(n);
+    for (let i = 0; i < index.length; i++) cnt[index[i]] += 2;
+    for (let pass = 0; pass < 3; pass++) {
+      const b = new Float32Array(n);
+      for (let i = 0; i < index.length; i += 3) {
+        const [p, q, r] = [index[i], index[i + 1], index[i + 2]];
+        b[p] += a[q] + a[r]; b[q] += a[p] + a[r]; b[r] += a[p] + a[q];
+      }
+      for (let i = 0; i < n; i++) b[i] = cnt[i] ? a[i] * 0.4 + (b[i] / cnt[i]) * 0.6 : a[i];
+      a = b;
+    }
+  }
+  return Uint8Array.from(a, (x) => Math.round(x * 255));
+}
+const TARGET_GREEN = { value: new THREE.Color(0x12c94a) };
+// 타겟 근육을 초록으로 칠함 (근육 결과 그림자는 그대로 보임)
+function paintTargets(mat, cloth = false) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGreen = TARGET_GREEN;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTarget;\nvarying float vTarget;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTarget = aTarget;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTarget;\nuniform vec3 uGreen;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        ${cloth ? 'diffuseColor.rgb = mix(diffuseColor.rgb, uGreen * vColor.rgb * mix(0.22, 0.72, vTarget), smoothstep(0.08, 0.34, vTarget));' // 빨강과 섞이면 누래지므로 진하기는 밝기로 표현
+    : 'diffuseColor.rgb = mix(diffuseColor.rgb, uGreen * vColor.rgb, vTarget);'}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += uGreen * vColor.rgb * vTarget * ${cloth ? '0.05' : '0.16'};`);
+  };
+  return mat;
+}
+
 function makeMaterials() {
   return {
-    body: new THREE.MeshPhysicalMaterial({
+    body: paintTargets(new THREE.MeshPhysicalMaterial({
       color: 0x9293a0, roughness: 0.4, metalness: 0, vertexColors: true,
       clearcoat: 0.42, clearcoatRoughness: 0.34,
-    }),
-    shorts: new THREE.MeshPhysicalMaterial({
+    })),
+    shorts: paintTargets(new THREE.MeshPhysicalMaterial({
       color: 0xb80a14, roughness: 0.32, metalness: 0, vertexColors: true,
       clearcoat: 0.5, clearcoatRoughness: 0.24, sheen: 0.2, sheenColor: new THREE.Color(0xff4a4a), sheenRoughness: 0.5,
-    }),
+    }), true),
   };
 }
 
@@ -145,6 +194,7 @@ const HANDS = {
   plate: { f: [38, 46, 24], step: 1, thumb: [6, 0, 12, 14] },
   flat: { f: [10, 16, 10], step: 1, thumb: [4, 0, 8, 10] },
   floor: { f: [2, 3, 2], step: 0, thumb: [22, 0, 2, 2] },
+  pinch: { f: [4, 6, 4], step: 0, thumb: [0, 0, 0, 0] },
 };
 
 export class Mannequin {
@@ -186,7 +236,21 @@ export class Mannequin {
       const ld = V(Math.sin(l) * k, -Math.cos(l), 0);
       this.leg[s] = { k, bindQ: frameQ(ld.clone().negate(), V(0, 0, 1), Q()), hip: V(), kn: V(), an: V(), tgt: V(), pole: V(), bend: V(), th: Q(), sh: Q(), ft: Q(), q: Q() };
     }
-    this.ready = loadModel().then((m) => this.attach(m));
+    this.ready = Promise.all([loadModel(), loadMuscles()]).then(([m, ids]) => { this.muscleIds = ids; this.attach(m); });
+  }
+
+  // 타겟 근육: { main: [...], sub: [...] }
+  setTargets(t) {
+    this.targets = t || null;
+    let from = 0;
+    for (const mesh of this.meshes) {
+      const g = mesh.geometry;
+      const n = g.attributes.position.count;
+      const ids = this.muscleIds?.subarray(from, from + n);
+      from += n;
+      const level = MUSCLE_IDS.map((id) => (!t || !id ? 0 : t.main.includes(id) ? 1 : t.sub.includes(id) ? 0.42 : 0));
+      g.setAttribute('aTarget', new THREE.BufferAttribute(ids?.length === n ? targetLevels(ids, g.index.array, level) : new Uint8Array(n), 1, true));
+    }
   }
 
   attach(model) {
@@ -214,6 +278,7 @@ export class Mannequin {
       this.group.add(mesh);
       this.meshes.push(mesh);
     }
+    this.setTargets(this.targets);
     if (this.pose) this.apply(this.pose);
   }
 
@@ -290,7 +355,7 @@ export class Mannequin {
       _x.subVectors(A.L.grip, A.R.grip);
       const mid = V().addVectors(A.L.grip, A.R.grip).multiplyScalar(0.5);
       _x.normalize();
-      const nrm = V(0, 0, 1).applyQuaternion(this.chestQ);
+      const nrm = this.grip.plateOf === 'head' ? V(...(this.grip.normal || [0, 0, 1])).transformDirection(this.head.matrixWorld) : V(0, 0, 1).applyQuaternion(this.chestQ);
       nrm.addScaledVector(_x, -nrm.dot(_x)).normalize();
       this.plateUp = V().crossVectors(nrm, _x).normalize();
       this.plateN = nrm;
