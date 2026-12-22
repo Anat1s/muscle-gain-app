@@ -1,9 +1,9 @@
 // 데이터 저장 (폰 브라우저의 localStorage)
 // 스키마를 바꿀 때는 version을 올리고 migrate()에서 이전 데이터를 변환할 것
-import { DEFAULT_ROUTINES } from './data/exercises.js';
+import { DEFAULT_ROUTINES } from './data/routines.js';
 
 const KEY = 'gainlab.v1';
-const VERSION = 1;
+const VERSION = 2; // 2: 부위별 루틴과 분류(cat) 추가
 
 function fresh() {
   return {
@@ -25,6 +25,12 @@ function fresh() {
 function migrate(data) {
   const base = fresh();
   const d = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
+  if ((data.version || 1) < 2) {
+    // 쓰던 루틴은 그대로 두고, 분류만 붙인 뒤 새 부위별 루틴을 더함
+    const mine = (data.routines || []).map((r) => ({ ...r, cat: r.cat || DEFAULT_ROUTINES.find((x) => x.id === r.id)?.cat || 'full' }));
+    const have = new Set([...mine.map((r) => r.id), 'r-a', 'r-b', 'r-c']); // 지운 예전 기본 루틴은 되살리지 않음
+    d.routines = [...mine, ...structuredClone(DEFAULT_ROUTINES).filter((r) => !have.has(r.id))];
+  }
   d.version = VERSION;
   return d;
 }
@@ -37,6 +43,7 @@ export function load() {
   try {
     const raw = localStorage.getItem(KEY);
     memory = raw ? migrate(JSON.parse(raw)) : fresh();
+    if (raw && JSON.parse(raw).version !== VERSION) localStorage.setItem(KEY, JSON.stringify(memory));
   } catch {
     storageOk = false;
     memory = fresh();

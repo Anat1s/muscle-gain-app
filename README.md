@@ -4,8 +4,10 @@
 
 - **운동**: 일반 헬스 + 레슬링·주짓수식 보강 운동(원판·덤벨·목·그립). 운동마다 유튜브 영상 링크를 저장해 앱 안에서 재생.
 - **3D 시연**: 마네킹이 단계별로 동작을 보여주고, 바닥 링·궤적·라벨로 포인트를 표시 (`js/demo/`).
+- **루틴**: 어깨·팔·가슴·등·하체·전신으로 나눈 루틴 14개 (`js/data/routines.js`). 자유롭게 수정하고 요일을 정할 수 있음.
 - **기록**: 요일별 루틴, 세트·무게·횟수, 지난번 기록 표시.
 - **식단**: 목표 칼로리·단백질(Mifflin-St Jeor + 증량 칼로리), 음식 기록.
+- **사진 칼로리 계산** (`js/photo.js`): 음식 사진을 Claude가 보고 음식별 칼로리·단백질·탄수화물·지방을 추정. 설정에서 본인의 Claude API 키를 연결하면 앱에서 바로, 키가 없으면 Claude 앱으로 사진을 보내고 답을 붙여넣어 사용. 키는 그 폰에만 저장되고 백업 파일에는 들어가지 않음.
 - **분석**: 체중 추세(7일 평균, 주당 증가 속도), 칼로리·단백질 달성, 주간 볼륨, 부위별 세트 수, 칼로리 조정 추천.
 
 기록은 폰 브라우저 안(localStorage)에만 저장됩니다. 설정에서 백업 파일을 저장할 수 있어요.
@@ -25,4 +27,7 @@ python3 -m http.server 8000   # http://localhost:8000
 - 시연 추가: `js/demo/demos.js`에 키프레임과 표시, 손 쥐는 방향(`grip`)을 정의하고 `js/data/exercises.js`의 운동에 `demo` id 연결
 - 파일을 바꾸면 `sw.js`의 `VERSION`을 올려야 설치된 앱이 새 버전을 받습니다.
 
-Three.js(MIT)는 `vendor/three/`에 포함되어 있습니다.
+- 기본 루틴을 추가하면 `js/store.js`의 `VERSION`과 `migrate()`도 고쳐야 이미 쓰던 사람에게 들어갑니다.
+- `vendor/anthropic/anthropic.module.js`는 공식 `@anthropic-ai/sdk` 1.24.0을 esbuild로 묶은 파일입니다 (내보내기: `Anthropic`, `betaJSONSchemaOutputFormat`).
+
+Three.js(MIT)는 `vendor/three/`, Anthropic SDK(Apache-2.0)는 `vendor/anthropic/`에 포함되어 있습니다.

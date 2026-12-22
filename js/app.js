@@ -5,6 +5,8 @@ import {
 } from './store.js';
 import { EXERCISES, EX_BY_ID, MUSCLES } from './data/exercises.js';
 import { PRESET_FOODS } from './data/foods.js';
+import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/routines.js';
+import { getKey, setKey, shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
 import {
   ACTIVITY, targets, dayTotals, analyze, weightSeries, recentIntake, weeklyVolume, muscleSets,
   exerciseHistory, currentWeight, profileReady, e1rm,
@@ -35,6 +37,7 @@ const I = {
   gear: '<svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.6-1.9-.3a7 7 0 0 1-.6 1.5l1.1 1.6-1.8 1.8-1.6-1.1a7 7 0 0 1-1.5.6l-.3 1.9h-2.5l-.3-1.9a7 7 0 0 1-1.5-.6l-1.6 1.1-1.8-1.8 1.1-1.6a7 7 0 0 1-.6-1.5l-1.9-.3v-2.5l1.9-.3a7 7 0 0 1 .6-1.5L5.4 7.4l1.8-1.8 1.6 1.1a7 7 0 0 1 1.5-.6l.3-1.9h2.5l.3 1.9a7 7 0 0 1 1.5.6l1.6-1.1 1.8 1.8-1.1 1.6a7 7 0 0 1 .6 1.5l1.9.3z"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   cube: '<svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>',
 };
@@ -101,6 +104,19 @@ function setsText(sets, unit) {
 function newEntry(exId, n = 3) {
   return { exId, sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) };
 }
+const routineEntry = (i) => ({ ...newEntry(i.exId, Number(i.sets) || 3), target: { sets: i.sets, reps: i.reps, rest: i.rest || null } });
+const restText = (sec) => (sec >= 60 ? `${Math.floor(sec / 60)}분${sec % 60 ? ` ${sec % 60}초` : ''}` : `${sec}초`);
+
+// 부위 분류로 고르는 루틴 목록 (루틴 화면과 기록 화면에서 같이 씀)
+let routineCat = 'all';
+function routineList(s, todayId = null) {
+  const list = s.routines.filter((r) => routineCat === 'all' || r.cat === routineCat);
+  const groups = Object.entries(ROUTINE_CATS).map(([k, label]) => [label, list.filter((r) => (ROUTINE_CATS[r.cat] ? r.cat : 'full') === k)]).filter(([, l]) => l.length);
+  return `<div class="chips scroll">${[['all', '전체'], ...Object.entries(ROUTINE_CATS)].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
+    ${groups.map(([label, l]) => `<section class="card"><h2>${label}</h2><div class="list">${l.map((r) => `<a class="item" href="#/routine/${r.id}">
+      <div><b>${esc(r.name)}</b><small>${r.items.length}개 운동 · ${routineSets(r)}세트 · 약 ${routineMinutes(r)}분${r.days.length ? ` · ${r.days.map((n) => DOW[n]).join('·')}` : ''}</small></div>
+      ${r.id === todayId ? '<span class="badge red">오늘</span>' : ''}</a>`).join('')}</div></section>`).join('') || '<p class="muted center">이 부위의 루틴이 없어요</p>'}`;
+}
 
 // ---------- 화면들 ----------
 const views = {};
@@ -164,6 +180,7 @@ views.library = () => {
   const chip = (k, v, label) => `<button class="chip ${libFilter[k] === v ? 'on' : ''}" data-act="filter" data-k="${k}" data-v="${v}">${label}</button>`;
   return `${header('운동')}
   <main class="page">
+    <a class="card cta" href="#/routines"><b>부위별 루틴</b><span>어깨 · 팔 · 가슴 · 등 · 하체 · 전신 →</span></a>
     <input class="search" data-bind="lib-q" placeholder="운동 검색" value="${esc(libFilter.q)}">
     <div class="chips">${chip('cat', 'all', '전체')}${chip('cat', 'gym', '헬스')}${chip('cat', 'grapple', '레슬링·주짓수')}</div>
     <div class="chips scroll">${chip('muscle', 'all', '모든 부위')}${Object.entries(MUSCLES).map(([k, v]) => chip('muscle', k, v)).join('')}</div>
@@ -233,12 +250,9 @@ views.workout = () => {
   if (!wo) {
     return `${header('운동 기록')}
     <main class="page">${nav}
-      <section class="card">
-        <h2>루틴으로 시작</h2>
-        <div class="list">${s.routines.map((x) => `<button class="item" data-act="start-routine" data-id="${x.id}">
-          <div><b>${esc(x.name)}</b><small>${x.days.map((n) => DOW[n]).join('·') || '요일 미지정'} · ${x.items.length}개 운동</small></div>${r?.id === x.id ? '<span class="badge red">오늘</span>' : ''}</button>`).join('')}</div>
-        <button class="btn ghost block" data-act="start-empty">빈 운동으로 시작</button>
-      </section>
+      ${r ? `<section class="card"><h2>오늘 루틴</h2><p class="big">${esc(r.name)}</p><p class="muted">${routineSets(r)}세트 · 약 ${routineMinutes(r)}분</p><button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button></section>` : ''}
+      <div class="card-h pad"><h2>루틴 고르기</h2><button class="link" data-act="start-empty">빈 운동으로 시작</button></div>
+      ${routineList(s, r?.id)}
     </main>`;
   }
   const doneSets = wo.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
@@ -249,11 +263,11 @@ views.workout = () => {
     const ex = EX_BY_ID[e.exId];
     const unit = ex?.unit || 'reps';
     const prev = lastSets(s, e.exId, wo.date);
-    const target = wo.routineId ? s.routines.find((x) => x.id === wo.routineId)?.items.find((i) => i.exId === e.exId) : null;
+    const target = e.target || (wo.routineId ? s.routines.find((x) => x.id === wo.routineId)?.items.find((i) => i.exId === e.exId) : null);
     return `<section class="card wo-ex">
         <div class="card-h"><a href="#/ex/${e.exId}"><h2>${esc(ex?.name || e.exId)} ${ex?.demo ? '<span class="badge red">3D</span>' : ''}</h2></a>
           <button class="icon-btn small" data-act="ex-remove" data-ei="${ei}" aria-label="운동 삭제">${I.x}</button></div>
-        ${target ? `<p class="muted">목표 ${target.sets}세트 × ${esc(target.reps)}</p>` : ''}
+        ${target ? `<p class="muted">목표 ${esc(target.sets)}세트 × ${esc(target.reps)}${target.rest ? ` · 쉬는 시간 ${restText(target.rest)}` : ''}</p>` : ''}
         ${prev ? `<p class="muted">지난번: ${esc(setsText(prev, unit))}</p>` : ''}
         <div class="sets">
           <div class="set-h"><span>세트</span><span>kg</span><span>${unit === 'sec' ? '초' : '회'}</span><span>완료</span></div>
@@ -285,26 +299,35 @@ views.routines = () => {
   const s = load();
   return `${header('루틴', { back: '#/home' })}
   <main class="page">
-    <div class="list">${s.routines.map((r) => `<a class="item" href="#/routine/${r.id}">
-      <div><b>${esc(r.name)}</b><small>${r.days.map((n) => DOW[n]).join('·') || '요일 미지정'} · ${r.items.map((i) => esc(EX_BY_ID[i.exId]?.name)).join(', ')}</small></div></a>`).join('')}</div>
-    <button class="btn red block" data-act="routine-new">+ 새 루틴</button>
-    <p class="hint">요일을 정해두면 홈 화면에 그날의 루틴이 떠요. 기본 루틴은 헬스 기본 운동과 레슬링·주짓수식 보강 운동을 섞어서 넣어 뒀어요.</p>
+    ${routineList(s, routineForDay(s, today())?.id)}
+    <button class="btn red block" data-act="routine-new">+ 새 루틴 만들기</button>
+    <section class="card">
+      <h2>요일 한 번에 정하기</h2>
+      <div class="list">${WEEK_PLANS.map((p) => `<button class="item" data-act="week-plan" data-id="${p.id}"><div><b>${p.name}</b><small>${p.text}</small></div></button>`).join('')}</div>
+      <p class="hint">요일을 정해두면 홈 화면에 그날의 루틴이 떠요. 운동이 처음이면 같은 부위를 일주일에 두 번 하게 되는 '전신 위주'가 더 잘 맞아요.</p>
+    </section>
   </main>`;
 };
 views.routine = (id) => {
   const s = load();
   const r = s.routines.find((x) => x.id === id);
   if (!r) return `${header('루틴', { back: '#/routines' })}<main class="page"><p>루틴이 없어요.</p></main>`;
-  return `${header('루틴 편집', { back: '#/routines', right: '<button class="link danger" data-act="routine-delete">삭제</button>' })}
+  return `${header(r.name, { back: '#/routines', right: '<button class="link danger" data-act="routine-delete">삭제</button>' })}
   <main class="page">
     <section class="card">
+      ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}
+      <p class="muted small">${routineSets(r)}세트 · 약 ${routineMinutes(r)}분 (준비 운동 제외)</p>
+      ${r.items.length ? `<button class="btn red block" data-act="start-routine" data-id="${r.id}">이 루틴으로 운동 시작</button>` : ''}
+    </section>
+    <section class="card stack">
       <label class="field"><span>이름</span><input data-bind="routine-name" value="${esc(r.name)}"></label>
+      <div class="field"><span>부위</span><div class="chips">${Object.entries(ROUTINE_CATS).map(([k, v]) => `<button class="chip ${(r.cat || 'full') === k ? 'on' : ''}" data-act="routine-set-cat" data-v="${k}">${v}</button>`).join('')}</div></div>
       <div class="field"><span>요일</span><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<button class="chip ${r.days.includes(n) ? 'on' : ''}" data-act="routine-day" data-n="${n}">${DOW[n]}</button>`).join('')}</div></div>
     </section>
     <section class="card">
       <h2>운동</h2>
       ${r.items.map((it, i) => `<div class="r-item">
-        <div class="r-name"><b>${esc(EX_BY_ID[it.exId]?.name)}</b></div>
+        <a class="r-name" href="#/ex/${it.exId}"><b>${esc(EX_BY_ID[it.exId]?.name)}</b>${it.rest ? `<small>쉬는 시간 ${restText(it.rest)}</small>` : ''}</a>
         <input type="number" inputmode="numeric" min="1" data-bind="ritem" data-i="${i}" data-f="sets" value="${it.sets}" aria-label="세트">
         <span>×</span>
         <input data-bind="ritem" data-i="${i}" data-f="reps" value="${esc(it.reps)}" aria-label="횟수">
@@ -339,6 +362,7 @@ views.diet = () => {
       ${tg ? `<p class="muted small">탄수화물 ${Math.round(tot.c)}/${tg.carbs}g · 지방 ${Math.round(tot.f)}/${tg.fat}g</p>` : '<p class="muted small"><a href="#/settings">설정</a>에서 프로필을 입력하면 목표가 계산돼요.</p>'}
       ${tg && d === today() && tot.kcal < tg.kcal ? `<p class="hint">남은 칼로리 <b>${Math.round(tg.kcal - tot.kcal)}kcal</b> · 단백질 <b>${Math.max(0, Math.round(tg.protein - tot.p))}g</b></p>` : ''}
     </section>
+    <a class="btn red block photo-btn" href="#/photo">${I.cam} 사진으로 칼로리 계산</a>
     <section class="card">
       <h2>먹은 것</h2>
       ${meals.length ? `<div class="list">${meals.map((m) => `<div class="item">
@@ -373,6 +397,65 @@ views.diet = () => {
     </section>
   </main>`;
 };
+
+// 사진으로 칼로리 계산
+const photo = { blob: null, url: '', hint: '', busy: null, result: null, error: '', paste: '' };
+const itemSum = (k) => photo.result.items.reduce((t, i) => t + i[k] * i.qty, 0);
+views.photo = () => {
+  const { url, result, busy, error } = photo;
+  const key = getKey();
+  return `${header('사진으로 칼로리 계산', { back: '#/diet' })}
+  <main class="page">
+    ${url ? `<img class="photo" src="${url}" alt="고른 음식 사진">` : `<section class="card"><p class="muted">음식 전체가 나오게 위에서 비스듬히 찍어 주세요. 숟가락이나 손이 같이 나오면 양을 더 잘 맞혀요. 포장 음식은 영양성분표를 찍는 게 제일 정확해요.</p></section>`}
+    <div class="row">
+      <label class="btn ${url ? '' : 'red'} grow">${I.cam} ${url ? '다시 찍기' : '사진 찍기'}<input type="file" accept="image/*" capture="environment" data-bind="photo" hidden></label>
+      <label class="btn grow">앨범에서 고르기<input type="file" accept="image/*" data-bind="photo" hidden></label>
+    </div>
+    ${url && !result ? `<section class="card stack">
+      <label class="field"><span>설명 (선택)</span><input data-bind="photo-hint" value="${esc(photo.hint)}" placeholder="예: 밥은 반만 먹음, 곱빼기" maxlength="200"></label>
+      ${busy ? '<p class="muted center"><span class="spin"></span> Claude가 사진을 보고 있어요…</p><button class="btn ghost block" data-act="photo-cancel">취소</button>'
+    : key ? `<button class="btn red block" data-act="photo-analyze">칼로리 계산</button>`
+      : `<button class="btn red block" data-act="photo-share">Claude 앱으로 보내기</button>
+        <p class="muted small">보낼 곳에서 Claude를 고르고, 받은 답을 복사해 아래에 붙여넣으면 돼요. 앱에서 바로 계산하려면 <a class="link" href="#/settings">설정에서 API 키</a>를 연결하세요.</p>`}
+    </section>` : ''}
+    ${error ? `<p class="hint lv-warn">${esc(error)}</p>` : ''}
+    ${result ? `<section class="card">
+      <h2>계산 결과</h2>
+      ${result.items.length ? `<div class="ph-list">${result.items.map((it, i) => `<div class="ph-item">
+        <div class="grow"><b>${esc(it.name)}</b>${it.low ? ' <span class="badge">확인 필요</span>' : ''}<small>${esc(it.amount)}</small>
+          <small>단백질 ${fmt1(it.p * it.qty)}g · 탄수 ${fmt1(it.c * it.qty)}g · 지방 ${fmt1(it.f * it.qty)}g</small></div>
+        <button class="icon-btn small" data-act="photo-remove" data-i="${i}" aria-label="빼기">${I.x}</button>
+        <label class="ph-kcal"><input type="number" inputmode="numeric" min="0" data-bind="photo-kcal" data-i="${i}" value="${Math.round(it.kcal * it.qty)}" aria-label="칼로리"> kcal</label>
+        <div class="ph-qty"><button class="btn small" data-act="photo-qty" data-i="${i}" data-n="-0.25" ${it.qty <= 0.25 ? 'disabled' : ''}>−</button><span>×${it.qty}</span><button class="btn small" data-act="photo-qty" data-i="${i}" data-n="0.25">+</button></div>
+      </div>`).join('')}</div>
+      <p class="ph-total">합계 <b>${Math.round(itemSum('kcal'))}</b> kcal · 단백질 <b>${fmt1(itemSum('p'))}</b>g</p>
+      <button class="btn red block" data-act="photo-add">${fmtDate(dietDate || today())} 식단에 추가</button>` : '<p class="muted">사진에서 음식을 찾지 못했어요.</p>'}
+      ${result.note ? `<p class="hint">${esc(result.note)}</p>` : ''}
+      <p class="muted small">사진만 보고 추정한 값이라 실제와 꽤 다를 수 있어요. 특히 기름, 소스, 그릇에 가려진 양이 그래요. 많이 다르면 숫자를 고쳐 주세요.</p>
+      ${url ? '<button class="btn ghost block" data-act="photo-redo">다시 계산</button>' : ''}
+    </section>` : ''}
+    ${!result && !busy ? `<section class="card stack">
+      <h2>Claude 답 붙여넣기</h2>
+      <p class="muted small">Claude 앱에서 받은 답을 복사해 넣으세요.</p>
+      <textarea data-bind="photo-paste" rows="3" placeholder='{"items": …}'>${esc(photo.paste)}</textarea>
+      <div class="row"><button class="btn grow" data-act="photo-paste">복사한 답 읽기</button><button class="btn ghost" data-act="photo-prompt">질문 복사</button></div>
+    </section>` : ''}
+  </main>`;
+};
+function setPhoto(patch) {
+  Object.assign(photo, patch);
+  if (route.name === 'photo') render({ keepScroll: true });
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
+}
+function readReply(text) {
+  try {
+    setPhoto({ result: parseReply(text), error: '', paste: '' });
+  } catch (e) {
+    setPhoto({ error: e.message });
+  }
+}
 
 // 분석
 views.stats = () => {
@@ -458,6 +541,15 @@ views.settings = () => {
       <button class="btn red block">저장</button>
       ${tg ? `<p class="hint">유지 칼로리 약 <b>${tg.tdee}kcal</b> → 목표 <b>${tg.kcal}kcal</b>${s.kcalOverride ? ` (분석 추천으로 조정됨 · <button type="button" class="link" data-act="clear-override">자동 계산으로 되돌리기</button>)` : ''}<br>단백질 ${tg.protein}g · 탄수화물 ${tg.carbs}g · 지방 ${tg.fat}g</p>` : ''}
     </form>
+    <form class="card stack" data-form="claude-key">
+      <h2>사진 칼로리 계산 ${getKey() ? '<span class="badge red">연결됨</span>' : ''}</h2>
+      <p class="muted">Claude API 키를 넣으면 앱에서 사진을 찍고 바로 계산돼요. 키가 없어도 Claude 앱으로 보내는 방법은 쓸 수 있어요.</p>
+      ${getKey() ? '<button type="button" class="btn ghost block danger" data-act="key-clear">키 지우기</button>' : `<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" required>
+      <button class="btn block">연결</button>
+      <ol class="cues small"><li><a class="link" href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>에 가입하고 크레딧을 충전해요.</li><li>API Keys에서 키를 만들어 복사해요.</li><li>월 사용 한도를 낮게 정해 두면 안전해요.</li></ol>
+      <p class="muted small">Claude 구독(Pro·Max)과는 따로 결제돼요. 사진 한 장에 대략 수십 원이에요.</p>`}
+      <p class="muted small">키는 이 폰에만 저장되고 백업 파일에는 들어가지 않아요. 남의 폰에는 넣지 마세요.</p>
+    </form>
     <section class="card stack">
       <h2>백업</h2>
       <p class="muted">기록은 이 폰 안에만 저장돼요. 폰을 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 저장해 두세요.</p>
@@ -466,7 +558,7 @@ views.settings = () => {
       <button class="btn ghost block danger" data-act="reset">모든 기록 지우기</button>
       ${!isStorageOk() ? '<p class="hint lv-warn">이 브라우저에서는 저장이 안 되고 있어요. 시크릿 모드라면 일반 모드로 열어 주세요.</p>' : ''}
     </section>
-    <p class="muted center small">GAIN LAB · 기록은 기기 안에만 저장되고 어디로도 전송되지 않아요.</p>
+    <p class="muted center small">GAIN LAB · 기록은 기기 안에만 저장돼요. 칼로리를 계산할 때만 그 사진과 설명이 Claude로 전송돼요.</p>
   </main>`;
 };
 
@@ -474,7 +566,7 @@ views.settings = () => {
 const TABS = [
   ['home', '홈', I.home], ['library', '운동', I.lib], ['workout', '기록', I.log], ['diet', '식단', I.food], ['stats', '분석', I.stats],
 ];
-const TAB_OF = { ex: 'library', routines: 'home', routine: 'home', settings: 'home' };
+const TAB_OF = { ex: 'library', routines: 'home', routine: 'home', settings: 'home', photo: 'diet' };
 let route = { name: 'home', arg: null };
 
 function parseRoute() {
@@ -523,15 +615,19 @@ window.addEventListener('hashchange', () => {
 subscribe(() => render({ keepScroll: true }));
 
 // ---------- 동작 ----------
-function startWorkout(routineId) {
+async function startWorkout(routineId) {
   const d = woDate || today();
+  const r = load().routines.find((x) => x.id === routineId);
+  const cur = workoutOn(load(), d);
+  if (cur && r && cur.routineId !== r.id && !(await confirmBox(`${d === today() ? '오늘' : fmtDate(d)} 이미 '${cur.name}' 기록이 있어요. 이 루틴의 운동을 거기에 더할까요?`))) return;
   update((s) => {
-    if (workoutOn(s, d)) return;
-    const r = s.routines.find((x) => x.id === routineId);
-    s.workouts.push({
-      id: uid(), date: d, name: r ? r.name : '자유 운동', routineId: r?.id || null,
-      entries: r ? r.items.map((i) => newEntry(i.exId, Number(i.sets) || 3)) : [],
-    });
+    const wo = workoutOn(s, d);
+    if (!wo) {
+      s.workouts.push({ id: uid(), date: d, name: r ? r.name : '자유 운동', routineId: r?.id || null, entries: r ? r.items.map(routineEntry) : [] });
+    } else if (r && wo.routineId !== r.id) {
+      const add = r.items.filter((i) => !wo.entries.some((e) => e.exId === i.exId));
+      wo.entries.push(...add.map(routineEntry));
+    }
   }, { silent: true });
   if (location.hash !== '#/workout') location.hash = '#/workout';
   else render();
@@ -540,6 +636,72 @@ function startWorkout(routineId) {
 const actions = {
   'start-routine': (el) => startWorkout(el.dataset.id),
   'start-empty': () => startWorkout(null),
+  'routine-cat': (el) => { routineCat = el.dataset.v; render({ keepScroll: true }); },
+  'routine-set-cat': (el) => update((s) => { s.routines.find((x) => x.id === route.arg).cat = el.dataset.v; }),
+  'week-plan': async (el) => {
+    const p = WEEK_PLANS.find((x) => x.id === el.dataset.id);
+    const missing = Object.keys(p.days).filter((id) => !load().routines.some((r) => r.id === id));
+    if (missing.length) return toast('이 계획에 쓰는 루틴 일부를 지우셨어요');
+    if (!(await confirmBox(`${p.text}. 지금 정해 둔 요일을 이걸로 바꿀까요?`))) return;
+    update((s) => { s.routines.forEach((r) => { r.days = [...(p.days[r.id] || [])]; }); });
+    toast('요일을 정했어요');
+  },
+  'photo-analyze': async () => {
+    const ctl = new AbortController();
+    setPhoto({ busy: ctl, error: '' });
+    const { blob } = photo;
+    try {
+      const result = await analyzePhoto(blob, photo.hint.trim(), ctl.signal);
+      if (photo.busy !== ctl) return;
+      setPhoto({ busy: null, result });
+      if (route.name !== 'photo') toast('칼로리 계산이 끝났어요. 식단에서 확인하세요');
+    } catch (e) {
+      if (photo.busy === ctl) setPhoto({ busy: null, error: e.canceled ? '' : e.message });
+    }
+  },
+  'photo-cancel': () => { photo.busy?.abort(); setPhoto({ busy: null }); },
+  'photo-share': async () => {
+    const text = sharePrompt(photo.hint.trim());
+    const files = [new File([photo.blob], 'food.jpg', { type: 'image/jpeg' })];
+    const copied = await copyText(text);
+    if (!navigator.canShare?.({ files })) return setPhoto({ error: `이 브라우저에서는 바로 보낼 수 없어요. Claude 앱에 사진을 올리고 ${copied ? '복사해 둔 질문을 붙여넣어' : "아래 '질문 복사'를 눌러 붙여넣어"} 주세요.` });
+    try {
+      await navigator.share({ files, text });
+      if (copied) toast('질문이 비어 있으면 붙여넣기 하세요');
+    } catch (e) {
+      if (e.name !== 'AbortError') setPhoto({ error: '보내지 못했어요. Claude 앱에서 사진을 직접 올려 주세요.' });
+    }
+  },
+  'photo-prompt': async () => toast((await copyText(sharePrompt(photo.hint.trim()))) ? '질문을 복사했어요' : '복사하지 못했어요'),
+  'photo-paste': async () => {
+    let t = photo.paste.trim();
+    if (!t) { try { t = await navigator.clipboard.readText(); } catch { /* 권한 없음 */ } }
+    if (!t) return toast('Claude 답을 칸에 붙여넣어 주세요');
+    readReply(t);
+  },
+  'photo-remove': (el) => { photo.result.items.splice(el.dataset.i, 1); setPhoto({}); },
+  'photo-qty': (el) => {
+    const it = photo.result.items[el.dataset.i];
+    it.qty = Math.max(0.25, it.qty + Number(el.dataset.n));
+    setPhoto({});
+  },
+  'photo-redo': () => setPhoto({ result: null, error: '' }),
+  'photo-add': () => {
+    const { items } = photo.result;
+    const d = dietDate || today();
+    update((s) => {
+      items.forEach((i) => s.meals.push({ id: uid(), date: d, name: i.amount ? `${i.name} (${i.amount})` : i.name, qty: i.qty, kcal: i.kcal * i.qty, p: i.p * i.qty, c: i.c * i.qty, f: i.f * i.qty }));
+    }, { silent: true });
+    if (photo.url) URL.revokeObjectURL(photo.url);
+    Object.assign(photo, { blob: null, url: '', hint: '', result: null, error: '' });
+    location.hash = '#/diet';
+    toast(`${items.length}개 음식을 추가했어요`);
+  },
+  'key-clear': async () => {
+    if (!(await confirmBox('이 폰에서 API 키를 지울까요?'))) return;
+    setKey('');
+    render({ keepScroll: true });
+  },
   filter: (el) => { libFilter[el.dataset.k] = el.dataset.v; render({ keepScroll: true }); },
   'demo-toggle': (el) => {
     if (!player) return;
@@ -594,7 +756,7 @@ const actions = {
   },
   'routine-new': () => {
     const id = uid();
-    update((s) => { s.routines.push({ id, name: '새 루틴', days: [], items: [] }); }, { silent: true });
+    update((s) => { s.routines.push({ id, name: '새 루틴', cat: routineCat === 'all' ? 'full' : routineCat, days: [], items: [] }); }, { silent: true });
     location.hash = `#/routine/${id}`;
   },
   'routine-delete': async () => {
@@ -691,6 +853,13 @@ const forms = {
       });
     });
   },
+  'claude-key': (f) => {
+    const k = f.key.value.trim();
+    if (!/^sk-ant-[\w-]{20,}$/.test(k)) return toast('sk-ant- 로 시작하는 키 전체를 넣어 주세요');
+    try { setKey(k); } catch { return toast('이 브라우저에 저장할 수 없어요'); }
+    render({ keepScroll: true });
+    toast('연결했어요');
+  },
   'food-new': (f) => {
     update((st) => {
       st.foods.push({
@@ -754,6 +923,10 @@ $app.addEventListener('input', (ev) => {
       const it = s.routines.find((x) => x.id === route.arg).items[el.dataset.i];
       it[el.dataset.f] = el.dataset.f === 'sets' ? Math.max(1, parseInt(el.value, 10) || 1) : el.value;
     }, { silent: true });
+  } else if (b === 'photo-hint') {
+    photo.hint = el.value;
+  } else if (b === 'photo-paste') {
+    photo.paste = el.value;
   } else if (b === 'range') {
     const out = document.querySelector(`[data-out="${el.dataset.out}"]:not(input)`);
     if (out) out.textContent = el.value;
@@ -771,7 +944,23 @@ $app.addEventListener('change', async (ev) => {
     });
   } else if (b === 'ritem-add' && el.value) {
     const id = el.value;
-    update((s) => { s.routines.find((x) => x.id === route.arg).items.push({ exId: id, sets: 3, reps: '8-12' }); });
+    update((s) => { s.routines.find((x) => x.id === route.arg).items.push({ exId: id, sets: 3, reps: '8-12', rest: 90 }); });
+  } else if (b === 'photo' && el.files[0]) {
+    try {
+      const blob = await shrink(el.files[0]);
+      photo.busy?.abort();
+      if (photo.url) URL.revokeObjectURL(photo.url);
+      setPhoto({ blob, url: URL.createObjectURL(blob), result: null, error: '', busy: null });
+    } catch {
+      setPhoto({ error: '이 사진은 열 수 없어요. 다른 사진으로 해 주세요.' });
+    }
+  } else if (b === 'photo-kcal') {
+    // 칼로리를 고치면 영양소도 같은 비율로
+    const it = photo.result.items[el.dataset.i];
+    const v = Math.max(0, Math.min(10000, Number(el.value) || 0)) / it.qty;
+    const k = it.kcal ? v / it.kcal : 1;
+    Object.assign(it, { kcal: v, p: it.p * k, c: it.c * k, f: it.f * k });
+    setPhoto({});
   } else if (b === 'restore' && el.files[0]) {
     try {
       const text = await el.files[0].text();
