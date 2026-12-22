@@ -20,7 +20,9 @@
 python3 -m http.server 8000   # http://localhost:8000
 ```
 - 3D 시연 미리보기: `tools/demo-preview.html?id=back-squat`
-- 시연 추가: `js/demo/demos.js`에 키프레임과 표시를 정의하고 `js/data/exercises.js`의 운동에 `demo` id 연결
+- 마네킹 확대 보기: `tools/body-preview.html?a=25&d=1.6&y=1.4` (a 각도, d 거리, y 높이, `bind=1` 기본 자세)
+- 마네킹 모델: `models/mannequin.glb`. 근육·뼈·힘줄 약 140개를 코드로 조각해서 만든 자체 제작 모델이고, 원본은 `tools/sculpt/`, 다시 만들 때는 `tools/sculpt/build.sh`
+- 시연 추가: `js/demo/demos.js`에 키프레임과 표시, 손 쥐는 방향(`grip`)을 정의하고 `js/data/exercises.js`의 운동에 `demo` id 연결
 - 파일을 바꾸면 `sw.js`의 `VERSION`을 올려야 설치된 앱이 새 버전을 받습니다.
 
 Three.js(MIT)는 `vendor/three/`에 포함되어 있습니다.

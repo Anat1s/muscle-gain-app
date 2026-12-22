@@ -2,7 +2,7 @@
 .demo {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse 80% 60% at 50% 42%, #2a2b30 0%, #16171b 55%, #0b0c0f 100%);
+  background: radial-gradient(ellipse 80% 60% at 50% 42%, #1d1d20 0%, #111113 55%, #09090b 100%);
   border-radius: 18px;
   isolation: isolate;
   user-select: none;
@@ -51,3 +51,10 @@
 }
 .demo-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.12); }
 .demo-progress i { display: block; height: 100%; width: 0; background: rgba(255,255,255,.75); }
+.demo-error { position: absolute; inset: auto 24px 44%; text-align: center; color: #cfd2d8; font-size: 14px; line-height: 1.5; }
+.demo-loading::after {
+  content: '마네킹 불러오는 중…'; position: absolute; inset: 48% 0 auto; text-align: center;
+  color: #9a9ea8; font-size: 13px; animation: demo-pulse 1.2s ease-in-out infinite alternate;
+}
+.demo-loading .demo-head, .demo-loading .demo-label { visibility: hidden; }
+@keyframes demo-pulse { from { opacity: .35; } to { opacity: 1; } }

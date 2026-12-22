@@ -47,7 +47,7 @@ function floorFadeTexture() {
 
 // 기본 자세
 export const BASE_POSE = {
-  root: [0, 0.97, 0],
+  root: [0, 1.006, 0],
   yaw: 0,
   pelvis: [0, 0, 0],
   spine: [0, 0, 0],
@@ -496,16 +496,17 @@ export class DemoPlayer {
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     scene.environment = this.envTex;
-    scene.environmentIntensity = 0.4;
+    scene.environmentIntensity = 0.3;
 
-    scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x101012, 0.35));
-    const key = new THREE.SpotLight(0xffffff, 38, 16, 0.5, 0.7, 1.5);
-    key.position.set(1.6, 5.2, 3.0);
+    scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x101012, 0.22));
+    const key = new THREE.SpotLight(0xffffff, 50, 16, 0.5, 0.7, 1.5);
+    key.position.set(1.3, 5.6, 2.3);
     key.target.position.set(0, 0.9, 0);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
-    key.shadow.bias = -0.0004;
-    key.shadow.radius = 6;
+    key.shadow.bias = -0.0003;
+    key.shadow.normalBias = 0.012;
+    key.shadow.radius = 2.5;
     scene.add(key, key.target);
     const rim = new THREE.DirectionalLight(0xffffff, 1.7);
     rim.position.set(-2.5, 3, -3.5);
@@ -517,7 +518,7 @@ export class DemoPlayer {
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(4.5, 64),
       new THREE.MeshStandardMaterial({
-        color: 0x0e0f12, roughness: 0.85, metalness: 0, envMapIntensity: 0, transparent: true, alphaMap: floorFadeTexture(),
+        color: 0x060607, roughness: 0.85, metalness: 0, envMapIntensity: 0, transparent: true, alphaMap: floorFadeTexture(),
       }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -526,7 +527,19 @@ export class DemoPlayer {
 
     this.mats = makeMaterials();
     this.mq = new Mannequin();
+    this.mq.grip = demo.grip || null;
     scene.add(this.mq.group);
+    this.loaded = false;
+    this.container.classList.add('demo-loading');
+    this.ready = this.mq.ready.then(() => {
+      this.loaded = true;
+      this.container.classList.remove('demo-loading');
+      this.render();
+    }, (e) => {
+      console.error(e);
+      this.container.classList.remove('demo-loading');
+      if (!this.disposed) this.showError();
+    });
     this.props = new Props(demo.prop, this.mats, scene);
 
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
@@ -583,6 +596,13 @@ export class DemoPlayer {
     this.progressEl = c.querySelector('.demo-progress i');
     this.introEl.querySelector('.l1').textContent = this.demo.title;
     this.introEl.querySelector('.l2').textContent = this.demo.subtitle || '';
+  }
+
+  showError() {
+    const el = document.createElement('div');
+    el.className = 'demo-error';
+    el.textContent = '마네킹을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.';
+    this.container.appendChild(el);
   }
 
   onResize() {
@@ -679,7 +699,7 @@ export class DemoPlayer {
   }
 
   render() {
-    if (this.disposed) return;
+    if (this.disposed || !this.loaded) return;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -687,8 +707,10 @@ export class DemoPlayer {
     if (!this.running) return;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
-    this.tick(dt);
-    this.render();
+    if (this.loaded) { // 모델을 다 받은 뒤 처음부터 시작
+      this.tick(dt);
+      this.render();
+    }
     this.raf = requestAnimationFrame(this.loop);
   }
 

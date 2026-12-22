@@ -11,5 +11,13 @@ import { DEMOS } from '../js/demo/demos.js';
 const q = new URLSearchParams(location.search);
 const p = new DemoPlayer(document.getElementById('d'), DEMOS[q.get('id') || 'back-squat']);
 window.player = p;
-if (q.get('t')) { p.seek(parseFloat(q.get('t'))); window.ready = true; } else { p.play(); window.ready = true; }
+await p.ready;
+if (q.get('t')) { p.seek(parseFloat(q.get('t')));
+  if (q.get('d')) { // 확대 보기: a=각도 d=거리 x,y,z=보는 점 u=카메라 높이
+    const n = (k, v) => parseFloat(q.get(k) ?? v), a = n('a', 25) * Math.PI / 180;
+    p.markers.forEach((m) => m.dispose()); document.querySelectorAll('.demo-intro,.demo-step,.demo-label').forEach((e) => { e.style.display = 'none'; });
+    p.camera.position.set(n('x', 0) + Math.sin(a) * n('d'), n('y', 1.2) + n('u', 0.2), n('z', 0) + Math.cos(a) * n('d')); p.camera.lookAt(n('x', 0), n('y', 1.2), n('z', 0));
+    p.render();
+  }
+  window.ready = true; } else { p.play(); window.ready = true; }
 </script></body></html>

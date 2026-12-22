@@ -16,12 +16,14 @@ r.setClearColor(0x141518);
 const scene = new THREE.Scene();
 const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = +(q.get('env') || 0.35);
 scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x101012, 0.25));
-const key = new THREE.SpotLight(0xffffff, 38, 16, 0.5, 0.7, 1.5); key.position.set(1.6, 5.2, 3.0); key.target.position.set(0, 0.9, 0); key.castShadow = true; scene.add(key, key.target);
+const key = new THREE.SpotLight(0xffffff, 38, 16, 0.5, 0.7, 1.5); key.position.set(1.6, 5.2, 3.0); key.target.position.set(0, 0.9, 0); key.castShadow = true; key.shadow.normalBias = 0.012; scene.add(key, key.target);
 const rim = new THREE.DirectionalLight(0xffffff, 1.7); rim.position.set(-2.5, 3, -3.5); scene.add(rim);
 const rim2 = new THREE.DirectionalLight(0xffe0e0, 0.9); rim2.position.set(3, 1.5, -2.5); scene.add(rim2);
-const mq = new Mannequin(); scene.add(mq.group); mq.apply(BASE_POSE);
+const mq = new Mannequin(); scene.add(mq.group); mq.apply(BASE_POSE); await mq.ready;
+if (q.get('bind')) { mq.bones.forEach((b) => b.matrix.copy(mq.bind[b.name])); mq.group.updateMatrixWorld(true); }
 const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50);
 const a = (+(q.get('a') || 25)) * Math.PI / 180, dist = +(q.get('d') || 4.6), ty = +(q.get('y') || 1.0);
-cam.position.set(Math.sin(a) * dist, ty + 0.25, Math.cos(a) * dist); cam.lookAt(0, ty, 0);
+const tx = +(q.get('x') || 0), up = +(q.get('u') || 0.25);
+cam.position.set(tx + Math.sin(a) * dist, ty + up, Math.cos(a) * dist); cam.lookAt(tx, ty, 0);
 r.render(scene, cam); window.ready = true;
 </script></body></html>

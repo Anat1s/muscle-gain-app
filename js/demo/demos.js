@@ -1,6 +1,7 @@
 // 운동 시연 데이터
 // 좌표: 미터, Y 위, 마네킹은 +Z(카메라 쪽)를 바라봄, 마네킹의 왼쪽 = +X
 // 손 위치 space: 'chest'(가슴 기준) | 'hang'(어깨 기준 오프셋) | 'world'
+// grip: 손 모양(hand)과 엄지 방향(thumb, 왼손 기준 · 가슴 좌표) — 바를 쥐면 엄지가 바 방향
 // 각 step: title(영문 제목), sub(한글 큐), tag(선택), camera, keys(키프레임), markers(표시)
 
 const mirror = (p) => [-p[0], p[1], p[2]];
@@ -14,7 +15,7 @@ const CAM = {
   front34: { pos: [2.3, 1.55, 4.9], target: [0, 1.02, 0] },
   front34Low: { pos: [2.0, 0.95, 5.0], target: [0, 0.98, 0] },
   side: { pos: [5.3, 1.35, 1.0], target: [0, 0.98, 0] },
-  side34: { pos: [4.3, 1.75, 3.0], target: [0, 0.98, 0] },
+  side34: { pos: [4.3, 1.75, 3.0], target: [0, 1.07, 0] },
   back34: { pos: [-2.6, 1.7, -4.6], target: [0, 1.05, 0] },
   upper: { pos: [2.0, 1.8, 4.8], target: [0, 1.2, 0] },
   high: { pos: [2.0, 3.0, 4.0], target: [0, 1.3, 0] },
@@ -30,12 +31,13 @@ const squatFeet = {
   footL: [0.18, 0.08, 0], footR: [-0.18, 0.08, 0], footYawL: 20, footYawR: -20,
   kneePoleL: [0.35, 0, 1], kneePoleR: [-0.35, 0, 1],
 };
-const squatHands = hands('chest', [0.42, 0.18, -0.085], [0.5, -1, -0.35]);
-const SQ_UP = { root: [0, 0.965, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-3, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] };
+const squatHands = hands('chest', [0.42, 0.183, -0.092], [0.5, -1, -0.35]);
+const SQ_UP = { root: [0, 1.004, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-3, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] };
 const SQ_DOWN = { root: [0, 0.53, -0.2], pelvis: [33, 0, 0], spine: [8, 0, 0], chest: [3, 0, 0], neck: [-14, 0, 0], head: [-14, 0, 0] };
 
 const squat = {
   id: 'back-squat',
+  grip: { hand: 'bar', thumb: [-1, 0, 0] },
   title: 'BACK SQUAT',
   subtitle: 'BASICS',
   prop: { type: 'barbell' },
@@ -80,14 +82,15 @@ const squat = {
 
 
 // ---------- 루마니안 데드리프트 ----------
-const rdlHands = hands('hang', [0.035, -0.54, 0.05], [0.2, 0, -1]);
-const RDL_UP = { root: [0, 0.965, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], ...rdlHands };
+const rdlHands = hands('hang', [0.04, -0.53, 0.138], [0.2, 0, -1]);
+const RDL_UP = { root: [0, 1.004, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], ...rdlHands };
 const RDL_DOWN = {
-  root: [0, 0.93, -0.17], pelvis: [56, 0, 0], spine: [6, 0, 0], chest: [2, 0, 0], neck: [-16, 0, 0], head: [-14, 0, 0],
-  ...hands('hang', [0.035, -0.45, -0.3], [0.2, 0, -1]),
+  root: [0, 0.955, -0.17], pelvis: [56, 0, 0], spine: [6, 0, 0], chest: [2, 0, 0], neck: [-16, 0, 0], head: [-14, 0, 0],
+  ...hands('hang', [0.04, -0.53, -0.25], [0.2, 0, -1]),
 };
 const rdl = {
   id: 'romanian-deadlift',
+  grip: { hand: 'bar', thumb: [-1, 0, 0] },
   title: 'ROMANIAN',
   subtitle: 'DEADLIFT',
   prop: { type: 'barbell' },
@@ -98,7 +101,7 @@ const rdl = {
       title: 'SOFT KNEES',
       sub: '무릎은 살짝만, 가슴은 펴고',
       camera: CAM.front34,
-      keys: [{ t: 0, ...RDL_UP }, { t: 1.4, ...RDL_UP, root: [0, 0.95, 0] }],
+      keys: [{ t: 0, ...RDL_UP }, { t: 1.4, ...RDL_UP, root: [0, 0.985, 0] }],
       markers: [
         { type: 'ring', at: 'kneeL', floor: false, r: 0.085, label: 'SOFT', labelColor: 'red', labelOffset: [0.2, 0, 0] },
         { type: 'ring', at: 'kneeR', floor: false, r: 0.085, delay: 0.15 },
@@ -108,7 +111,7 @@ const rdl = {
       title: 'HINGE',
       sub: '엉덩이를 뒤로 밀며 바는 다리에 붙여서',
       camera: CAM.rdl,
-      keys: [{ t: 0, ...RDL_UP, root: [0, 0.95, 0] }, { t: 2.2, ...RDL_DOWN }],
+      keys: [{ t: 0, ...RDL_UP, root: [0, 0.985, 0] }, { t: 2.2, ...RDL_DOWN }],
       hold: 0.7,
       markers: [
         { type: 'trail', at: 'handL', label: 'BAR CLOSE', labelColor: 'red', labelOffset: [0, -0.02, 0.32] },
@@ -128,10 +131,11 @@ const rdl = {
 };
 
 // ---------- 덤벨 숄더 프레스 ----------
-const PRESS_DOWN = hands('chest', [0.27, 0.19, 0.05], [1, -1, 0.15]);
-const PRESS_UP = hands('chest', [0.16, 0.71, 0.03], [1, -0.3, 0]);
+const PRESS_DOWN = hands('chest', [0.31, 0.235, 0.075], [1, -1, 0.15]);
+const PRESS_UP = hands('chest', [0.205, 0.8, 0.03], [1, -0.3, 0]);
 const press = {
   id: 'db-shoulder-press',
+  grip: { hand: 'bar', thumb: [-1, 0, 0], extend: 8 },
   title: 'DUMBBELL',
   subtitle: 'SHOULDER PRESS',
   prop: { type: 'dumbbells', axis: [1, 0, 0] },
@@ -144,7 +148,7 @@ const press = {
       camera: CAM.upper,
       keys: [{ t: 0, ...PRESS_DOWN }, { t: 1.4, ...PRESS_DOWN, chest: [-2, 0, 0] }],
       markers: [
-        { type: 'line', from: 'handL', to: [0.45, 1.36, 0.05], fromDot: true, label: 'WRIST OVER ELBOW', labelOffset: [0, -0.06, 0] },
+        { type: 'line', from: 'handL', to: [0.45, 1.40, 0.05], fromDot: true, label: 'WRIST OVER ELBOW', labelOffset: [0, -0.06, 0] },
       ],
     },
     {
@@ -177,7 +181,7 @@ function haloKeys(dir, dur) {
   const n = 12;
   for (let i = 0; i <= n; i++) {
     const th = dir * (i / n) * Math.PI * 2;
-    const c = [Math.sin(th) * 0.3, 0.3 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
+    const c = [Math.sin(th) * 0.33, 0.395 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
     const pL = [c[0] + 0.17, c[1], c[2]];
     const pR = [c[0] - 0.17, c[1], c[2]];
     keys.push({
@@ -193,6 +197,7 @@ function haloKeys(dir, dur) {
 }
 const halo = {
   id: 'plate-halo',
+  grip: { hand: 'flat', thumb: 'plateBack', plate: 0.222, along: 0.075, palm: 0.013 },
   title: 'PLATE HALO',
   subtitle: 'NECK & SHOULDER',
   prop: { type: 'plate', normal: [0, 0, 1] },
@@ -238,6 +243,7 @@ function steer(phi) {
 }
 const steering = {
   id: 'plate-steering',
+  grip: { hand: 'plate', thumb: 'plateUp', plate: 0.222, along: 0.07, palm: 0.013 },
   title: 'PLATE',
   subtitle: 'STEERING WHEEL',
   prop: { type: 'plate', normal: [0, 0, 1] },
@@ -281,10 +287,11 @@ const steering = {
 };
 
 // ---------- 덤벨 컬 ----------
-const CURL_DOWN = hands('chest', [0.23, -0.39, 0.07], [0.15, -0.3, -1]);
-const CURL_UP = hands('chest', [0.2, 0.06, 0.17], [0.15, -0.6, -1]);
+const CURL_DOWN = hands('chest', [0.27, -0.475, 0.166], [0.15, -0.3, -1]);
+const CURL_UP = hands('chest', [0.235, 0.06, 0.19], [0.15, -0.6, -1]);
 const curl = {
   id: 'db-curl',
+  grip: { hand: 'bar', thumb: [1, 0, 0] },
   title: 'DUMBBELL',
   subtitle: 'CURL',
   prop: { type: 'dumbbells', axis: [1, 0, 0] },
