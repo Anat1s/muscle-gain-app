@@ -5,6 +5,7 @@ import {
 } from './store.js';
 import { EXERCISES, EX_BY_ID, MUSCLES } from './data/exercises.js';
 import { PRESET_FOODS } from './data/foods.js';
+import { mealPlan } from './data/mealplan.js';
 import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/routines.js';
 import { getKey, setKey, shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
 import {
@@ -356,6 +357,26 @@ views.routine = (id) => {
 // 식단
 let dietDate = null;
 let dietTab = 'preset';
+let planOpen = false;
+const planShift = {};
+// 보고 있는 날짜의 추천 식단 (같은 날짜에는 같은 메뉴)
+const planFor = (tg, d) => mealPlan(tg, Math.round(parseDate(d).getTime() / 86400000), planShift);
+function planCard(tg, d) {
+  if (!tg) return '';
+  if (!planOpen) return '<button class="btn block plan-btn" data-act="plan-toggle">추천 식단 보기</button>';
+  const plan = planFor(tg, d);
+  const total = (k) => Math.round(plan.reduce((t, m) => t + m[k], 0));
+  return `<section class="card">
+      <div class="card-h"><h2>추천 식단</h2><button class="link" data-act="plan-toggle">접기</button></div>
+      <p class="muted small">하루 ${total('kcal')}kcal · 단백질 ${total('p')}g (목표 ${tg.kcal}kcal · ${tg.protein}g)</p>
+      ${plan.map((m) => `<div class="plan-meal">
+        <div class="card-h"><b>${m.slot} · ${m.name}</b><small>${Math.round(m.kcal)}kcal · 단백질 ${Math.round(m.p)}g</small></div>
+        <p class="muted small">${m.items.map((it) => `${it.name} ${it.unit}${it.qty !== 1 ? ` ×${it.qty}` : ''}`).join(', ')}</p>
+        <div class="row"><button class="btn small" data-act="plan-next" data-v="${m.id}">다른 메뉴</button><button class="btn small red" data-act="plan-add" data-v="${m.id}">먹었어요</button></div>
+      </div>`).join('')}
+      <p class="hint">분량과 영양값은 대략값이에요. 알레르기나 못 먹는 음식은 '다른 메뉴'로 바꿔 주세요.</p>
+    </section>`;
+}
 views.diet = () => {
   const s = load();
   const d = dietDate || today();
@@ -373,6 +394,7 @@ views.diet = () => {
       ${tg && d === today() && tot.kcal < tg.kcal ? `<p class="hint">남은 칼로리 <b>${Math.round(tg.kcal - tot.kcal)}kcal</b> · 단백질 <b>${Math.max(0, Math.round(tg.protein - tot.p))}g</b></p>` : ''}
     </section>
     <a class="btn red block photo-btn" href="#/photo">${I.cam} 사진으로 칼로리 계산</a>
+    ${planCard(tg, d)}
     <section class="card">
       <h2>먹은 것</h2>
       ${meals.length ? `<div class="list">${meals.map((m) => `<div class="item">
@@ -790,6 +812,15 @@ const actions = {
     const d = addDays(dietDate || today(), Number(el.dataset.n));
     dietDate = d > today() ? today() : d;
     render();
+  },
+  'plan-toggle': () => { planOpen = !planOpen; render({ keepScroll: true }); },
+  'plan-next': (el) => { planShift[el.dataset.v] = (planShift[el.dataset.v] || 0) + 1; render({ keepScroll: true }); },
+  'plan-add': (el) => {
+    const d = dietDate || today();
+    const meal = planFor(targets(load()), d).find((m) => m.id === el.dataset.v);
+    update((s) => {
+      meal.items.forEach((it) => s.meals.push({ id: uid(), date: d, name: `${it.name} (${it.unit})`, qty: it.qty, kcal: it.kcal, p: it.p, c: it.c, f: it.f }));
+    });
   },
   'diet-tab': (el) => { dietTab = el.dataset.v; render({ keepScroll: true }); },
   'meal-remove': (el) => update((s) => { s.meals = s.meals.filter((m) => m.id !== el.dataset.id); }),

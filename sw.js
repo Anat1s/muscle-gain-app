@@ -1,10 +1,10 @@
 // 오프라인 캐시. 파일을 바꾸면 VERSION을 올려야 폰에 새 버전이 반영돼요.
-const VERSION = 'gainlab-v9';
+const VERSION = 'gainlab-v10';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/demo.css',
   './js/app.js', './js/store.js', './js/analysis.js', './js/charts.js', './js/photo.js',
-  './js/data/exercises.js', './js/data/foods.js', './js/data/routines.js',
+  './js/data/exercises.js', './js/data/foods.js', './js/data/mealplan.js', './js/data/routines.js',
   './js/demo/engine.js', './js/demo/demos.js', './js/demo/mannequin.js',
   './js/demo/moves.js', './js/demo/moves2.js', './js/demo/pose-kit.js', './js/demo/gear.js', './js/demo/muscles.js',
   './models/mannequin.glb', './models/muscles.bin',

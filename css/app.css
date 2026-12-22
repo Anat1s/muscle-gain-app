@@ -101,6 +101,10 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
 .chip.radio input { display: none; }
 .chip.radio:has(input:checked) { background: var(--red); border-color: var(--red); }
 
+.plan-meal { padding: 12px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.plan-meal small { color: var(--muted); font-size: 12.5px; text-align: right; white-space: nowrap; }
+.plan-meal b { word-break: keep-all; }
+.plan-meal .row .btn { flex: 1; }
 .list { display: flex; flex-direction: column; gap: 2px; }
 .item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
