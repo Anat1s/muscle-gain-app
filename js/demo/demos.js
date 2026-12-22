@@ -181,7 +181,7 @@ function haloKeys(dir, dur) {
   const n = 12;
   for (let i = 0; i <= n; i++) {
     const th = dir * (i / n) * Math.PI * 2;
-    const c = [Math.sin(th) * 0.33, 0.395 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
+    const c = [Math.sin(th) * 0.34, 0.405 + 0.02 * Math.cos(th), Math.cos(th) * 0.24];
     const pL = [c[0] + 0.17, c[1], c[2]];
     const pR = [c[0] - 0.17, c[1], c[2]];
     keys.push({
@@ -287,7 +287,7 @@ const steering = {
 };
 
 // ---------- 덤벨 컬 ----------
-const CURL_DOWN = hands('chest', [0.27, -0.475, 0.166], [0.15, -0.3, -1]);
+const CURL_DOWN = hands('chest', [0.27, -0.475, 0.175], [0.15, -0.3, -1]);
 const CURL_UP = hands('chest', [0.235, 0.06, 0.19], [0.15, -0.6, -1]);
 const curl = {
   id: 'db-curl',

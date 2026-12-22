@@ -22,8 +22,8 @@
 .demo-label.red { color: #ff3b42; text-shadow: 0 0 8px rgba(255,40,40,.35); }
 
 .demo-head { position: absolute; left: 0; right: 0; top: 7%; text-align: center; pointer-events: none; padding: 0 12px; }
-.demo-intro, .demo-step { position: absolute; left: 0; right: 0; opacity: 0; transform: translateY(-6px); transition: opacity .45s, transform .45s; }
-.demo-intro.show, .demo-step.show { opacity: 1; transform: none; }
+.demo-intro, .demo-step { position: absolute; left: 0; right: 0; opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
+.demo-intro.show, .demo-step.show { opacity: 1; transform: none; transition: opacity .4s .2s, transform .4s .2s; } /* 앞 글자가 사라진 뒤 나타남 */
 .demo-intro .l1 {
   font: 700 clamp(22px, 7.4vw, 34px)/1.05 var(--font-display);
   letter-spacing: 0.14em; color: #f4f4f6;
@@ -58,3 +58,5 @@
 }
 .demo-loading .demo-head, .demo-loading .demo-label { visibility: hidden; }
 @keyframes demo-pulse { from { opacity: .35; } to { opacity: 1; } }
+.demo-wide .demo-head { top: 4.5%; }
+.demo-wide .demo-intro .l1, .demo-wide .demo-intro .l2 { font-size: 26px; }

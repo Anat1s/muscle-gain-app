@@ -44,8 +44,8 @@ Lp=lap(TF,len(VF)); X=np.abs(VF[:,0]); P=np.stack([X,VF[:,1],VF[:,2]],1); s=(P-S
 for it in range(14):
     k=(.6*np.where(hand>.5,(it<2)*.6,1))[:,None]; W=W*(1-k)+k*(Lp@W)
 # 어깨·겨드랑이는 더 넓게 퍼지게
-dS=np.linalg.norm(P-(S+np.array([-.02,-.05,0])),axis=1); kk=(.6*np.clip((.17-dS)/.06,0,1))[:,None]
-for it in range(22): W=W*(1-kk)+kk*(Lp@W)
+dS=np.linalg.norm(P-(S+np.array([-.02,-.05,0])),axis=1); kk=(.6*np.clip((.19-dS)/.08,0,1))[:,None]
+for it in range(45): W=W*(1-kk)+kk*(Lp@W)
 C=lambda n,sd:W[:,bi[n+sd]]
 # ---- 최종 뼈 ----
 fingers=[f'{nm}{i}' for nm in FJ for i in range(3)]
@@ -62,6 +62,8 @@ for sd in 'LR':
     isarm=arm>1e-5
     for n in CEN: R[:,ni[n]]*=np.where(isarm,keep,1)
     R[:,ni['clav'+sd]]+=C('clav',sd)*np.where(isarm,keep,1); R[:,ni['shH'+sd]]+=half
+    # 겨드랑이: 절반 회전 뼈를 따라가면 팔을 들 때 바깥으로 뾰족해지므로 몸통과 팔이 직접 나눠 끎
+    mv=half*.85*ss(.010,.050,-((P-S)@Ao)); R[:,ni['shH'+sd]]-=mv; R[:,ni['chest']]+=mv*.5; R[:,ni['uaS'+sd]]+=mv*.5
     # 팔 안쪽 분배
     ua=C('ua',sd); rest=np.maximum(arm-ua,0); e=np.where(arm>1e-6,rest/np.maximum(arm,1e-6),0)  # 0=위팔 1=아래팔쪽
     up=np.clip(1-2*e,0,1); eh=1-np.abs(2*e-1); lo=np.clip(2*e-1,0,1); tw=ss(.03,.20,s)

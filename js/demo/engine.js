@@ -613,6 +613,12 @@ export class DemoPlayer {
     this.h = h;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    // 폴드·태블릿처럼 가로로 넓은 화면: 제목이 머리를 가리지 않게 인물을 조금 아래로
+    const wide = w / h > 0.85;
+    this.container.classList.toggle('demo-wide', wide);
+    this.camera.zoom = wide ? 0.94 : 1;
+    if (wide) this.camera.setViewOffset(w, h, 0, -0.045 * h, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.render();
   }

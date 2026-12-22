@@ -124,7 +124,11 @@ const ONE = V(1, 1, 1);
 // 손 모양 (각도: 손가락 뿌리, 가운데, 끝 마디 / 엄지: 벌림, 뿌리, 가운데, 끝)
 const HANDS = {
   relax: { f: [16, 24, 12], step: 5, thumb: [10, 6, 8, 10] },
-  bar: { f: [62, 84, 42], step: 1, thumb: [46, 20, 34, 38] },
+  // 바를 감싸는 각도: 손가락마다 바 표면에 닿도록 계산한 값 (검지, 중지, 약지, 새끼)
+  bar: {
+    f: [[55, 72, 34], [66, 75, 43], [55, 73, 40], [30, 57, 33]],
+    thumbBase: [16.3, 38.5, -9.1], thumbAxis: [0.077, -0.394, -0.657], thumb: [0, 37.7], // 손 좌표 (손끝, 엄지쪽, 손등)
+  },
   plate: { f: [38, 46, 24], step: 1, thumb: [6, 0, 12, 14] },
   flat: { f: [10, 16, 10], step: 1, thumb: [4, 0, 8, 10] },
 };
@@ -214,7 +218,7 @@ export class Mannequin {
         const dir = i < 2 ? tp[i + 1].clone().sub(p).normalize() : p.clone().sub(tp[1]).normalize();
         return { name: `thumb${i}${s}`, p, axis: dir.cross(tn.clone().negate()).normalize() };
       });
-      this.fing[s] = { list, thumb, twist: d.clone().multiplyScalar(k) };
+      this.fing[s] = { list, thumb, twist: d.clone().multiplyScalar(k), d, o, k };
     }
   }
 
@@ -278,10 +282,10 @@ export class Mannequin {
         a.fd.subVectors(a.wr, a.el).normalize();
         if (!g) break;
         this.handFrame(a, g);
-        a.goal.copy(a.grip).addScaledVector(a.hd, -(g.along ?? 0.088)).addScaledVector(a.palm, -(g.palm ?? 0.027));
+        a.goal.copy(a.grip).addScaledVector(a.hd, -(g.along ?? 0.085)).addScaledVector(a.palm, -(g.palm ?? 0.0285));
       }
       // 팔이 안 닿는 거리면 물건이 손을 따라오게 함
-      if (g && !plate) a.grip.copy(a.wr).addScaledVector(a.hd, g.along ?? 0.088).addScaledVector(a.palm, g.palm ?? 0.027);
+      if (g && !plate) a.grip.copy(a.wr).addScaledVector(a.hd, g.along ?? 0.085).addScaledVector(a.palm, g.palm ?? 0.0285);
       // 위팔·아래팔 회전
       frameQ(_d.subVectors(a.sh, a.el), _n.copy(a.bend).negate(), a.ua);
       const armZ = V(0, 0, 1).applyQuaternion(a.ua);
@@ -293,7 +297,7 @@ export class Mannequin {
       if (!g) {
         a.hd.copy(a.fd);
         a.f.copy(front).applyAxisAngle(a.fd, a.k * 0.5); // 편하게 살짝 안쪽으로
-        a.palm.crossVectors(a.f, a.hd).multiplyScalar(a.k);
+        a.palm.crossVectors(a.hd, a.f).multiplyScalar(a.k);
         a.grip.copy(a.wr).addScaledVector(a.hd, 0.05);
       }
       frameQ(_d.copy(a.hd).negate(), a.f, a.hand);
@@ -330,9 +334,9 @@ export class Mannequin {
       a.f.addScaledVector(a.fd, -c).normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(a.fd, Math.sign(c) * lim).normalize();
     }
     a.hd.copy(a.fd).addScaledVector(a.f, -a.fd.dot(a.f)).normalize();
-    a.palm.crossVectors(a.f, a.hd).multiplyScalar(a.k); // 손바닥이 향하는 쪽
-    if (g.extend) a.hd.applyAxisAngle(a.f, -g.extend * DEG * a.k); // 손목 젖힘
-    a.palm.crossVectors(a.f, a.hd).multiplyScalar(a.k);
+    a.palm.crossVectors(a.hd, a.f).multiplyScalar(a.k); // 손바닥이 향하는 쪽
+    if (g.extend) a.hd.applyAxisAngle(a.f, g.extend * DEG * a.k); // 손목 젖힘
+    a.palm.crossVectors(a.hd, a.f).multiplyScalar(a.k);
   }
 
   // ---------- 다리 ----------
@@ -389,7 +393,7 @@ export class Mannequin {
 
   writeFingers(s) {
     const shape = HANDS[this.grip?.hand || 'relax'];
-    const { list, thumb, twist } = this.fing[s];
+    const { list, thumb, twist, d, o, k } = this.fing[s];
     const base = _m1.multiplyMatrices(this.M[`hand${s}`], this.handInv[s]);
     const chain = (joints, rots) => {
       const D = _m2.copy(base);
@@ -400,8 +404,17 @@ export class Mannequin {
       });
     };
     const R = (ax, deg) => new THREE.Matrix4().makeRotationAxis(ax, deg * DEG);
-    list.forEach((f, n) => chain(f, f.map((j, i) => R(j.axis, shape.f[i] + n * shape.step))));
+    list.forEach((f, n) => chain(f, f.map((j, i) => R(j.axis, shape.step === undefined ? shape.f[n][i] : shape.f[i] + n * shape.step))));
     const t = shape.thumb;
+    if (shape.thumbBase) {
+      const rot = (v, deg) => { // 손 좌표의 회전축 → 바인드 자세의 축 (왼손은 거울상이라 부호가 반대)
+        const ax = d.clone().multiplyScalar(v[0]).addScaledVector(o, v[2]);
+        ax.z += v[1];
+        return R(ax.normalize(), -k * deg);
+      };
+      chain(thumb, [rot(shape.thumbBase, Math.hypot(...shape.thumbBase)), rot(shape.thumbAxis, t[0]), rot(shape.thumbAxis, t[1])]);
+      return;
+    }
     chain(thumb, [R(twist, -t[0]).multiply(R(thumb[0].axis, t[1])), R(thumb[1].axis, t[2]), R(thumb[2].axis, t[3])]);
   }
 
