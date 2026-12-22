@@ -228,12 +228,15 @@ let player = null;
 function disposePlayer() {
   if (player) { player.dispose(); player = null; }
 }
+// 시연 재생 속도: 다른 운동으로 넘어가도 고른 속도를 유지
+const DEMO_SPEEDS = [1, 0.5, 0.25];
+let demoSpeed = 1;
 views.ex = (id) => {
   const e = EX_BY_ID[id];
   if (!e) return `${header('운동', { back: '#/library' })}<main class="page"><p>운동을 찾을 수 없어요.</p></main>`;
   return `${header(e.name, { back: '#/library' })}
   <main class="page">
-    ${e.demo ? `<div class="demo-wrap"><div id="demo" class="demo-box"></div><button class="demo-toggle" data-act="demo-toggle" aria-label="재생/정지">Ⅱ</button></div>${targetLegend(e.demo)}` : ''}
+    ${e.demo ? `<div class="demo-wrap"><div id="demo" class="demo-box"></div><button class="demo-toggle" data-act="demo-toggle" aria-label="재생/정지">Ⅱ</button><div class="demo-speed" role="group" aria-label="재생 속도">${DEMO_SPEEDS.map((v) => `<button class="${v === demoSpeed ? 'on' : ''}" data-act="demo-speed" data-v="${v}" aria-pressed="${v === demoSpeed}">${v}x</button>`).join('')}</div></div>${targetLegend(e.demo)}` : ''}
     <div id="ex-body">${exBody(e)}</div>
   </main>`;
 };
@@ -708,6 +711,7 @@ function mountDemo() {
     if (route.name !== 'ex' || route.arg !== e.id || !document.getElementById('demo')) return;
     try {
       player = new DemoPlayer(el, DEMOS[e.demo]);
+      player.speed = demoSpeed;
       player.play();
     } catch (err) {
       el.innerHTML = '<p class="muted center pad">이 기기에서는 3D 시연을 표시할 수 없어요.</p>';
@@ -815,6 +819,14 @@ const actions = {
   'demo-toggle': (el) => {
     if (!player) return;
     if (player.running) { player.pause(); el.textContent = '▶'; } else { player.play(); el.textContent = 'Ⅱ'; }
+  },
+  'demo-speed': (el) => {
+    demoSpeed = Number(el.dataset.v);
+    if (player) player.speed = demoSpeed;
+    el.parentElement.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('on', b === el);
+      b.setAttribute('aria-pressed', b === el);
+    });
   },
   'add-to-today': (el) => {
     const d = today();

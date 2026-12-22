@@ -849,7 +849,7 @@ export class DemoPlayer {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
     if (this.loaded) { // 모델을 다 받은 뒤 처음부터 시작
-      this.tick(dt);
+      this.tick(dt * (this.speed || 1)); // speed: 느리게 보기 (0.5, 0.25)
       this.render();
     }
     this.raf = requestAnimationFrame(this.loop);

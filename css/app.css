@@ -170,6 +170,15 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
   position: absolute; right: 10px; bottom: 12px; width: 34px; height: 34px; border-radius: 50%;
   border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.35); color: #fff; font-size: 12px; cursor: pointer;
 }
+.demo-speed {
+  position: absolute; left: 10px; bottom: 12px; display: flex; gap: 2px; padding: 2px; border-radius: 19px;
+  border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.45);
+}
+.demo-speed button {
+  min-width: 44px; height: 30px; padding: 0 8px; border: 0; border-radius: 16px;
+  background: none; color: #c9cad1; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.demo-speed button.on { background: var(--red); color: #fff; font-weight: 600; }
 .cues { margin: 12px 0 0; padding-left: 20px; }
 .cues li { margin: 4px 0; }
 .yt { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; margin-bottom: 4px; }

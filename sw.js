@@ -1,5 +1,5 @@
 // 오프라인 캐시. 파일을 바꾸면 VERSION을 올려야 폰에 새 버전이 반영돼요.
-const VERSION = 'gainlab-v12';
+const VERSION = 'gainlab-v13';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/demo.css',
