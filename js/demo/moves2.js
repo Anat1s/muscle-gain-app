@@ -1,7 +1,7 @@
 // 기본 헬스·그래플러 운동 시연 19개 (만드는 방법은 moves.js 와 같음)
 import {
   DEG, mix, mixV, norm, add, mul, rotX, sweep, arm, both, flip, at, feet, knees, yaws, pitches, cam, CAM, trail, dot, core, line, two, S,
-  PRONATED, FORWARD, STAND, sin, cos, fk, chain, mixPose,
+  PRONATED, FORWARD, STAND, sin, cos, fk, chain, mixPose, raisedShoulder,
 } from './pose-kit.js';
 import { LIE, FLAT } from './moves.js';
 
@@ -145,7 +145,7 @@ const PULL = { ...yaws(0), ...knees([0.1, 0, 1]), ...pitches(58) };
 list.push(two({
   id: 'pull-up', title: 'PULL-UP', subtitle: 'BASICS',
   grip: { hand: 'bar', thumb: PRONATED, space: 'world', exact: true }, gear: [{ type: 'pullbar', y: 2.42 }], base: PULL, introCamera: cam([-2.6, 1.9, -5.6], [0, 1.5, 0]),
-}, pullUp({ y: 2.42, x: 0.36, low: 0.69, top: 0.11, pole0: [1, -0.2, 0.3], pole1: [1, -1, 0.35] }),
+}, pullUp({ y: 2.42, x: 0.36, low: 0.725, top: 0.11, pole0: [1, -0.2, 0.3], pole1: [1, -1, 0.35] }),
 S('PULL', '어깨를 먼저 내리고 가슴을 바 쪽으로', 1.7, cam([-2.6, 1.9, -5.6], [0, 1.5, 0]), [trail('elbowL', 'ELBOWS DOWN', [0.02, -0.12, 0])], { ease: 'out', hold: 0.6 }),
 S('LOWER', '팔이 다 펴질 때까지 천천히', 2.3, cam([4.4, 1.7, 3.9], [0, 1.5, 0]), [dot('shoulderL', 'FULL STRETCH', [0.12, -0.16, 0], { labelColor: 'red' })])));
 
@@ -153,7 +153,7 @@ const TY = 2.62;
 list.push(two({
   id: 'towel-pullup', title: 'TOWEL', subtitle: 'PULL-UP',
   grip: { hand: 'bar', space: 'world', exact: true }, gear: [{ type: 'pullbar', y: TY }, { type: 'towels', y: TY, x: 0.2, grip: TY - 0.36 }], base: PULL, introCamera: cam([-3.0, 1.9, -5.4], [0, 1.6, 0]),
-}, pullUp({ y: TY - 0.36, x: 0.2, low: 0.71, top: 0.0, pole0: [0.3, -0.2, 1], pole1: [0.6, -1, 0.35], hand: { hd: [0, 0.82, 0.57], palm: [-1, 0, 0] } }),
+}, pullUp({ y: TY - 0.36, x: 0.2, low: 0.722, top: 0.0, pole0: [0.3, -0.2, 1], pole1: [0.6, -1, 0.35], hand: { hd: [0, 0.82, 0.57], palm: [-1, 0, 0] } }),
 S('PULL', '도복 깃을 잡듯 꽉 쥐고 당기기', 1.7, cam([-3.0, 1.9, -5.4], [0, 1.6, 0]), [dot('handL', 'CRUSH GRIP', [0.1, 0.12, 0], { labelColor: 'red' })], { ease: 'out', hold: 0.6 }),
 S('LOWER', '손이 풀리지 않게 천천히 내려오기', 2.3, cam([4.4, 1.8, 3.9], [0, 1.6, 0]), [trail('elbowL', 'SLOW', [0.1, 0.02, 0.1])])));
 
@@ -164,7 +164,7 @@ list.push(two({
   gear: [{ type: 'tower', at: [0, 0, 1.0], yaw: 180, pulley: 0.35, reach: 0.73 }, { type: 'stool', h: 0.462, z: 0.02, roll: [0.71, 0.27], back: 1.0 }],
   base: { ...LD, ...feet(0.15, 0.08, 0.46), ...knees([0.2, 1, 0.5]), ...yaws(6) }, introCamera: cam([-3.3, 1.9, -4.6], [0, 1.2, 0.2]),
 }, (u) => ({
-  ...both(at('chest', [0.42, mix(0.79, 0.155, u), mix(0.1, 0.185, smooth(0, 0.6, u))], [1, mix(-0.4, -1, u), mix(0.3, -0.15, u)])),
+  ...both(at('chest', [0.42, mix(0.843, 0.155, u), mix(0.1, 0.185, smooth(0, 0.6, u))], [1, mix(-0.4, -1, u), mix(0.3, -0.15, u)])),
   pelvis: [mix(-3, -12, u), 0, 0], chest: [mix(-2, -8, u), 0, 0],
 }), S('PULL DOWN', '가슴을 들고 팔꿈치를 옆구리로', 1.5, cam([-3.3, 1.9, -4.6], [0, 1.2, 0.2]), [trail('elbowL', 'ELBOWS TO RIBS', [0.05, -0.12, 0])], { ease: 'out', hold: 0.6 }),
 S('RETURN', '광배가 늘어나게 천천히 올리기', 2.2, cam([4.7, 1.7, 2.7], [0, 1.2, 0.2]), [dot('shoulderL', 'LATS', [0.06, -0.24, 0], { labelColor: 'red' })])));
@@ -275,8 +275,8 @@ const SNP = {
   hip: SN({ root: [0, 0.995, 0.02], pelvis: [2, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], h: [0.15, 0.98, 0.215], pole: [1, 0.6, -0.4], f: [0.32, -0.42, -0.05], heel: 22 }),
   high: SN({ root: [0, 1.01, 0.02], pelvis: [-2, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [-4, 0, 0], h: [0.21, 1.36, 0.24], pole: [1, 0.7, -0.35], f: [0.34, -0.4, 0], heel: 26 }),
   turn: SN({ root: [0, 0.95, -0.03], pelvis: [4, 0, 0], spine: [0, 0, 0], chest: [-3, 0, 0], neck: [0, 0, 0], head: [-6, 0, 0], h: [0.27, 1.7, 0.25], pole: [1, -0.5, 0.35], f: [0.36, -0.38, 0], heel: 0 }),
-  catch: SN({ root: [0, 0.89, -0.06], pelvis: [8, 0, 0], spine: [0, 0, 0], chest: [-3, 0, 0], neck: [-3, 0, 0], head: [-4, 0, 0], h: [0.23, 2.04, 0.02], pole: [1, -0.6, 0.2], f: [0.38, -0.36, 0], heel: 0 }),
-  top: SN({ root: [0, 1.0, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], h: [0.21, 2.175, 0.0], pole: [1, -0.6, 0.2], f: [0.2, -0.52, 0.03], heel: 0 }),
+  catch: SN({ root: [0, 0.89, -0.06], pelvis: [8, 0, 0], spine: [0, 0, 0], chest: [-3, 0, 0], neck: [-3, 0, 0], head: [-4, 0, 0], h: [0.24, 2.115, 0.0], pole: [1, -0.4, 0.3], f: [0.38, -0.36, 0], heel: 0 }),
+  top: SN({ root: [0, 1.0, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], h: [0.23, 2.239, -0.02], pole: [1, -0.3, 0.3], f: [0.2, -0.52, 0.03], heel: 0 }),
 };
 const snatch = ({ h, pole, f, heel, thumb, ...p }) => ({
   ...p, handL: at('world', h, pole, { thumb }), handR: freeArm(...f), footL: tiptoe(0.19, 0, heel), footR: tiptoe(-0.19, 0, heel), ...pitches(heel),
@@ -296,8 +296,8 @@ list.push({
 });
 
 const TH_RACK = { p: [0.235, 0.265, 0.185], pole: [0.35, -1, 0.35], thumb: norm([-0.45, 0, -0.9]) };
-const TH_TOP = { p: [0.235, 0.8, 0.02], pole: [0.8, -0.6, 0.3], thumb: norm([-1, 0, -0.15]) };
-const rack = (t) => both(at('chest', add(mixV(TH_RACK.p, TH_TOP.p, t), [0.06 * sin(Math.PI * t), 0, 0]), mixV(TH_RACK.pole, TH_TOP.pole, t), { thumb: mixV(TH_RACK.thumb, TH_TOP.thumb, t) }));
+const TH_TOP = { p: [0.25, 0.898, 0.0], pole: [0.9, -0.3, 0.35], thumb: norm([-1, 0, -0.15]) };
+const rack = (t) => both(at('chest', add(mixV(TH_RACK.p, TH_TOP.p, t), [0.2 * sin(Math.PI * t), 0, 0]), mixV(TH_RACK.pole, TH_TOP.pole, t), { thumb: mixV(TH_RACK.thumb, TH_TOP.thumb, t) }));
 const TH_UP = { root: [0, 1.0, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], t: 0 };
 const TH_DOWN = { root: [0, 0.545, -0.17], pelvis: [23, 0, 0], spine: [6, 0, 0], chest: [0, 0, 0], neck: [-12, 0, 0], head: [-12, 0, 0], t: 0 };
 const thr = ({ t, ...p }) => ({ ...p, ...rack(t) });
@@ -307,7 +307,7 @@ list.push({
   introCamera: cam([2.8, 1.6, 4.8], [0, 1.0, 0]),
   steps: [
     { title: 'SQUAT', sub: '덤벨은 어깨 위에 둔 채 깊게 앉기', camera: CAM.side34, hold: 0.15, keys: chain([[0, TH_UP], [1.5, TH_DOWN]], thr, 16), markers: [trail('pelvis', 'DEEP', [0, -0.1, -0.24])] },
-    { title: 'DRIVE & PRESS', sub: '일어서는 힘 그대로 머리 위까지 밀기', camera: cam([1.6, 1.6, 5.6], [0, 1.1, 0]), hold: 0.5, keys: chain([[0, TH_DOWN], [0.95, { ...TH_UP, t: 0.12 }], [1.6, { ...TH_UP, chest: [-2, 0, 0], t: 1 }]], thr, 20, 'linear2'), markers: [trail('handL', 'ONE MOTION', [0.16, 0.02, 0])] },
+    { title: 'DRIVE & PRESS', sub: '일어서는 힘 그대로 머리 위까지 밀기', camera: cam([1.6, 1.6, 5.6], [0, 1.1, 0]), hold: 0.5, keys: chain([[0, TH_DOWN], [0.95, { ...TH_UP, t: 0.12 }], [1.6, { ...TH_UP, chest: [-2, 0, 0], t: 1 }]], thr, 20, 'linear2'), markers: [trail('handL', 'ONE MOTION', [0.48, -0.2, 0])] },
     { title: 'RESET', sub: '어깨로 받으며 바로 다음 동작', camera: CAM.front34, hold: 0.15, keys: chain([[0, { ...TH_UP, chest: [-2, 0, 0], t: 1 }], [1.1, TH_UP]], thr, 16), markers: [core('BRACE')] },
   ],
 });
@@ -325,8 +325,8 @@ const TG = {
   stand: { root: [0, 1.0, 0.4], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [-2, 0, 0], head: [-4, 0, 0], footL: [0.14, 0.08, 0.42], footPitchL: 0, footR: [-0.14, 0.08, 0.38], footPitchR: 0, kneePoleL: [0.2, 0, 1], kneePoleR: [-0.2, 0, 1], hR: [-0.34, 0.95, 0.42], pR: [-0.4, 0.1, -1], hd: [-0.1, -1, 0.05], palm: [1, 0, 0] },
 };
 const getup = ({ hR, pR, hd, palm, ...p }) => {
-  const s = fk(p).shL;
-  return { ...p, handL: at('world', add(s, [0.005, 0.672, 0]), [1, 0, -0.3]), handR: at('world', hR, pR, { hd, palm }) };
+  const s = raisedShoulder(fk(p), [0, 1, 0]);
+  return { ...p, handL: at('world', add(s, [0.005, 0.651, 0]), [1, 0, -0.3]), handR: at('world', hR, pR, { hd, palm }) };
 };
 list.push({
   id: 'turkish-getup', title: 'TURKISH', subtitle: 'GET-UP',

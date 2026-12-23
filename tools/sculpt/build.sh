@@ -15,5 +15,5 @@ cd "$WORK"
 "$PY" mesh2.py shorts & s=$!
 wait $b; wait $s
 "$PY" rig.py                         # 3. 뼈대·가중치를 붙여 GLB로 저장
-cp mannequin.glb "$SRC/../../models/mannequin.glb"
+"$PY" "$SRC/raise.py" mannequin.glb "$SRC/../../models/mannequin.glb"   # 팔을 머리 위로 들 때 목·어깨·윗가슴 다듬기
 "$PY" muscles.py "$SRC/../../models/mannequin.glb"   # 4. 정점마다 어느 근육인지 (시연의 초록색 타겟 표시용)

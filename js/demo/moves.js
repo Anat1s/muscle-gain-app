@@ -14,7 +14,7 @@ list.push(two({
   introCamera: cam([2.6, 1.9, 5.2], [0, 1.25, 0]),
 }, (u) => ({
   // 얼굴 앞을 지나는 동안 바는 살짝 앞, 머리는 살짝 뒤
-  ...both(at('chest', [0.27, mix(0.165, 0.805, u), mix(0.16, 0.19, sin(Math.min(1, u * 2) * Math.PI / 2)) - 0.18 * Math.max(0, (u - 0.5) * 2) ** 1.4], [0.75, -1, mix(0.5, -0.1, u)])),
+  ...both(at('chest', [0.28, mix(0.165, 0.896, u), mix(0.16, 0.19, sin(Math.min(1, u * 2) * Math.PI / 2)) - 0.18 * Math.max(0, (u - 0.5) * 2) ** 1.4], [mix(0.75, 1, u), mix(-1, -0.4, u), mix(0.5, 0.25, u)])),
   head: [-13 * sin(Math.min(1, u * 1.25) * Math.PI), 0, 0], chest: [mix(-5, -1, u), 0, 0],
 }), S('PRESS', '배와 엉덩이에 힘, 바는 머리 위로 곧게', 1.6, CAM.press, [trail('handL', 'STRAIGHT UP', [0.2, -0.3, 0])], { ease: 'out', hold: 0.6 }),
 S('LOWER', '바는 얼굴 가까이, 쇄골까지 천천히', 2.0, CAM.side34, [core('RIBS DOWN')])));
@@ -341,7 +341,7 @@ list.push(two({
 }, (u) => {
   const p = mix(2, -34, u); // 골반을 말아 올림
   const a = mix(4, 92, u);
-  const root = [0, mix(1.2, 1.245, u), mix(0.0, -0.08, u)];
+  const root = [0, mix(1.183, 1.245, u), mix(0.0, -0.08, u)];
   const hip = add(root, rotX([0, -0.07, 0], p));
   return { root, pelvis: [p, 0, 0], spine: [mix(0, 14, u), 0, 0], chest: [mix(-2, 16, u), 0, 0], neck: [mix(0, 6, u), 0, 0], head: [mix(0, 6, u), 0, 0],
     ...feet(0.1, hip[1] - 0.855 * cos(a * DEG), hip[2] + 0.855 * sin(a * DEG)), ...pitches(38 - a), ...knees([0.1, sin(a * DEG), cos(a * DEG)]) };
