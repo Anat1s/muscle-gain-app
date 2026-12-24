@@ -2,6 +2,7 @@
 import { load } from './store.js';
 import { RestClock, clock } from './rest-clock.js';
 import { esc } from './ui.js';
+import { unlockSound, tone } from './sound.js';
 
 const KEY = 'gainlab.rest';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
@@ -24,7 +25,7 @@ function changed() {
 export function startRest(sec, label = '') {
   doneUntil = 0;
   rest.start(sec, label);
-  unlockSound();
+  if (load().prefs.restSound !== false) unlockSound();
   changed();
   keepAwake('rest', true);
 }
@@ -77,30 +78,7 @@ function draw() {
 }
 
 // ---------- 알림 ----------
-let audio = null;
-// 소리는 화면을 누른 순간에 준비해 둬야 나중에 울릴 수 있음
-function unlockSound() {
-  if (load().prefs.restSound === false) return;
-  try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
-  } catch { audio = null; }
-}
-function beep() {
-  if (!audio) return;
-  [0, 0.22, 0.44].forEach((at, i) => {
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    const t = audio.currentTime + at;
-    o.frequency.value = i === 2 ? 1175 : 880;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.35, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 2 ? 0.4 : 0.16));
-    o.connect(g).connect(audio.destination);
-    o.start(t);
-    o.stop(t + 0.45);
-  });
-}
+const beep = () => [880, 880, 1175].forEach((f, i) => tone(f, { at: i * 0.22, dur: i === 2 ? 0.4 : 0.16 }));
 async function alarm(label) {
   const p = load().prefs;
   if (p.restSound !== false) beep();

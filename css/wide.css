@@ -28,6 +28,9 @@
   .stick .body-canvas { height: calc(100vh - 158px); height: calc(100dvh - 158px); max-height: 820px; }
   .stick .with-tip .body-canvas { height: calc(100vh - 204px); height: calc(100dvh - 204px); }
   .body-page .tabs { max-width: 560px; }
+  .wide2-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .shot, .cmp { width: min(100%, 60vh - 120px); width: min(100%, 60dvh - 120px); }
+  .cmp.two { width: 100%; }
   .hscroll { flex-wrap: wrap; }
   .demo-chip { flex: 1 1 130px; }
 

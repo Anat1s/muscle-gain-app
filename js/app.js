@@ -24,6 +24,8 @@ import {
 import { askNotify } from './timer.js';
 import * as play from './features/play.js';
 import * as body from './features/body.js';
+import * as photos from './features/photos.js';
+import * as scan from './features/scan.js';
 
 const $app = document.getElementById('app');
 // 화면 하나는 views(그리기)·mounts(그린 뒤)·keeps(일부만 갱신)·leaves(떠날 때)로 이뤄짐. 새 화면은 features/ 에서 등록
@@ -1219,7 +1221,7 @@ $app.addEventListener('change', async (ev) => {
 });
 
 // ---------- 시작 ----------
-[play, body].forEach((f) => f.register(app));
+[play, body, photos, scan].forEach((f) => f.register(app));
 load();
 route = parseRoute();
 render();

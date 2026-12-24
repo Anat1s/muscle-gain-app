@@ -71,6 +71,40 @@ export function confirmBox(msg) {
     document.body.appendChild(d);
   });
 }
+// 오래 걸리는 일을 하는 동안. set(글, 작은 글, 0~1), close()
+export function busy(text, { onCancel = null } = {}) {
+  const d = document.createElement('div');
+  d.className = 'modal busy';
+  d.innerHTML = `<div class="modal-card center"><i class="spin"></i><b></b><small class="muted"></small><div class="prog-bar"><i></i></div>${onCancel ? '<button class="btn ghost small">그만두기</button>' : ''}</div>`;
+  const set = (t, sub = '', p = null) => {
+    d.querySelector('b').textContent = t;
+    d.querySelector('small').textContent = sub;
+    d.querySelector('.prog-bar').hidden = p === null;
+    if (p !== null) d.querySelector('.prog-bar i').style.width = `${Math.round(p * 100)}%`;
+  };
+  set(text);
+  d.querySelector('button')?.addEventListener('click', onCancel);
+  document.body.appendChild(d);
+  return { set, close: () => d.remove() };
+}
+// 여러 가지를 묻는 작은 창. html 안의 data-v 버튼을 누르면 { v, 이름이 있는 칸의 값들 }, 바깥을 누르면 null
+export function askBox(html, onOpen) {
+  return new Promise((resolve) => {
+    const d = document.createElement('div');
+    d.className = 'modal';
+    d.innerHTML = `<form class="modal-card">${html}</form>`;
+    const end = (v) => { d.remove(); resolve(v); };
+    d.addEventListener('submit', (e) => e.preventDefault());
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (b) e.preventDefault();
+      if (b) end(b.dataset.v === '' ? null : { v: b.dataset.v, ...Object.fromEntries(new FormData(d.firstChild)) });
+      else if (e.target === d) end(null);
+    });
+    document.body.appendChild(d);
+    onOpen?.(d.firstChild, end);
+  });
+}
 export const restText = (sec) => (sec >= 60 ? `${Math.floor(sec / 60)}분${sec % 60 ? ` ${sec % 60}초` : ''}` : `${sec}초`);
 export async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
