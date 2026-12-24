@@ -99,8 +99,9 @@ export function eachFrame(video, fn) {
 
 // 영상 파일을 소리 없이 틀면서 1초에 fps 장쯤 onFrame(영상 속 시각) 실행. 시각 순서가 아닐 수 있으니 받는 쪽에서 정렬할 것
 // 한 장 계산하는 데 걸리는 시간을 재서 그에 맞는 빠르기로 틀고, 그래도 빠진 구간은 나중에 한 장씩 채움
-export async function sampleVideo(video, { fps = 12, onFrame, onProgress = () => {}, signal = {} }) {
-  const total = video.duration;
+// until: 앞에서부터 이만큼(초)만
+export async function sampleVideo(video, { fps = 12, until = Infinity, onFrame, onProgress = () => {}, signal = {} }) {
+  const total = Math.min(video.duration, until);
   const gap = 1 / fps;
   const holes = [];
   let last = -1;
@@ -127,7 +128,7 @@ export async function sampleVideo(video, { fps = 12, onFrame, onProgress = () =>
     id = video.requestVideoFrameCallback(run);
     try {
       await video.play();
-      while (!video.ended && !signal.aborted) {
+      while (!video.ended && !signal.aborted && video.currentTime < total) {
         await new Promise((r) => { setTimeout(r, 60); });
         if (document.hidden) { beat = performance.now(); if (!video.paused) video.pause(); continue; }
         if (video.paused && !video.ended) await video.play();
@@ -139,7 +140,7 @@ export async function sampleVideo(video, { fps = 12, onFrame, onProgress = () =>
     video.playbackRate = 1;
   }
   const rest = async (list) => { for (const t of list) { if (signal.aborted) return; await seek(video, t); run1(t); await new Promise((r) => { setTimeout(r); }); } };
-  if (!video.ended) for (let t = last + gap; t < total - 0.02 && !signal.aborted; t += gap) { await single(t); await new Promise((r) => { setTimeout(r); }); }
+  if (!video.ended && last < total - gap * 1.5) for (let t = last + gap; t < total - 0.02 && !signal.aborted; t += gap) { await single(t); await new Promise((r) => { setTimeout(r); }); }
   await rest(holes.flatMap(([a, z]) => Array.from({ length: Math.max(0, Math.round((z - a) / gap) - 1) }, (_, i) => a + ((z - a) * (i + 1)) / Math.round((z - a) / gap))).slice(0, 60));
 }
 

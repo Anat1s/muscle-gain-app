@@ -50,7 +50,11 @@ function angle3(a, b, c) {
 // 옆에서 보이는 쪽(s)과 바라보는 방향(d: 화면 오른쪽 +1), 몸통 길이(T)를 정하고 값을 모두 계산
 function measure(frames, spec) {
   // 어깨와 골반이 얼마나 넓게 보이는지: 정면이면 0.65쯤, 옆이면 0
-  const lean = Math.max(median(frames.map((f) => Math.abs(shoulderSpan(f)) / torsoOf(f))), median(frames.map((f) => (Math.abs(f.lm[J.hipL].x - f.lm[J.hipR].x) * 1.9) / torsoOf(f))));
+  const shoulders = median(frames.map((f) => Math.abs(shoulderSpan(f)) / torsoOf(f)));
+  const hips = median(frames.map((f) => (Math.abs(f.lm[J.hipL].x - f.lm[J.hipR].x) * 1.9) / torsoOf(f)));
+  // 상체가 화면 옆으로 크게 숙여지면 옆에서 찍은 것. 이때는 원판에 가려 넓게 잡히기 쉬운 엉덩이 폭은 보지 않음
+  const bends = quant(frames.map((f) => Math.abs(midOf(f, 'shoulder').x - midOf(f, 'hip').x) / torsoOf(f)), 0.88) > 0.5;
+  const lean = bends && spec.view === 'side' ? shoulders : Math.max(shoulders, hips);
   // 권하는 방향 쪽으로 조금 너그럽게: 비스듬히 찍어도 볼 수 있는 것은 봄
   const side = lean < (spec.view === 'side' ? 0.54 : 0.42);
   const back = frames.filter((f) => shoulderSpan(f) < 0).length * 2 > frames.length;

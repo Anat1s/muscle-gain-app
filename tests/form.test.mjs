@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { analyzeForm, clean, findReps, specOf } from '../js/pose/form.js';
 import { CHECKS, SPECS } from '../js/pose/form-rules.js';
 import { frameAt, ghostOf, indexAt, wrongAt } from '../js/pose/form-view.js';
-import { LiveCoach, koNum, placeOf, syncOffset, viewsOf } from '../js/pose/form-live.js';
+import { LiveCoach, doneFrames, koNum, placeOf, probeTimes, syncOffset, viewsOf } from '../js/pose/form-live.js';
 import { EXERCISES } from '../js/data/exercises.js';
+import { J } from '../js/pose/joints.js';
 import { sideMan, proneMan, frontMan, clip } from './figure.mjs';
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -230,4 +231,59 @@ test('녹화 영상과 기록의 시각 차이를 찾음', () => {
     assert.ok(Math.abs(syncOffset(fr, probes) - gap) < 0.045, `${gap} → ${syncOffset(fr, probes)}`);
   }
   assert.equal(syncOffset(fr, []), 0);
+});
+
+test('바로 시작을 누르면 자리와 상관없이 시작하고, 끝나고 걸어오는 동안은 뺌', () => {
+  const c = new LiveCoach('back-squat', 'side');
+  assert.equal(c.push(null, 0).state, 'place');
+  assert.equal(c.begin(0.5).start, true);
+  const frames = clip(squat(), { reps: 3, lead: 0.8 });
+  const end = frames.at(-1).t + 1;
+  let r;
+  for (const f of frames) r = c.push(f, f.t + 1);
+  for (let t = end + 0.1; t < end + 8; t += 0.08) r = c.push(sideMan({ x: 0.8 + (t - end) * 0.04 }), t);
+  assert.equal(c.count, 3);
+  assert.equal(r.state, 'go');
+  const use = doneFrames(c);
+  assert.ok(use.at(-1).t <= c.lastRep + 1.2 && use.length < c.frames.length);
+  assert.equal(analyzeForm('back-squat', use).total, 3);
+});
+test('시각 맞춰 볼 장면은 움직이는 중간', () => {
+  const r = analyzeForm('back-squat', clip(squat(), { reps: 5 }));
+  const at = probeTimes(r);
+  assert.equal(at.length, 6);
+  for (const t of at) assert.ok(r.reps.some((x) => t > x.t0 + 0.2 && t < x.t1 - 0.2));
+  assert.deepEqual(probeTimes({ frames: [], reps: [] }), []);
+  assert.equal(probeTimes(analyzeForm('back-squat', clip(() => sideMan(), { reps: 2 }))).length, 6);
+});
+
+test('저절로 끝나기 전 남은 초는 깜빡이지 않고 줄어들기만 함', () => {
+  const c = new LiveCoach('back-squat', 'side');
+  assert.equal(c.begin(0).left, null);
+  const frames = clip(squat(), { reps: 2, lead: 0.8 });
+  for (const f of frames) c.push(f, f.t);
+  const seen = [];
+  for (let t = frames.at(-1).t + 0.05; ; t += 0.05) {
+    const r = c.push(sideMan(), t);
+    if (r.state === 'done') break;
+    seen.push(r.left);
+  }
+  const from = seen.findIndex((x) => x !== null);
+  assert.ok(from > 0);
+  assert.deepEqual([...new Set(seen.slice(from))], [4, 3, 2, 1].filter((x) => seen.includes(x)));
+  assert.ok(seen.slice(from).every((x, i, l) => x !== null && (!i || x <= l[i - 1])));
+});
+
+test('원판이 엉덩이를 가려 엉덩이 폭이 넓게 잡혀도, 옆으로 깊이 숙이면 옆모습으로 봄', () => {
+  const rdl = (k) => sideMan({ shin: 0, thigh: 34 * k, trunk: 4 + 60 * k, arm: 0, elbow: 176 });
+  const wide = clip(rdl, { reps: 3 }).map((f) => {
+    const [l, r, s] = [J.hipL, J.hipR, J.shoulderR].map((i) => f.lm[i]);
+    const T = Math.hypot(s.x - r.x, s.y - r.y);
+    const up = Math.abs(s.x - r.x) < T * 0.4; // 서 있을 때만 잘못 잡힘
+    return { ...f, lm: f.lm.map((p) => (up && p === l ? { ...p, x: p.x - T * 0.17 } : up && p === r ? { ...p, x: p.x + T * 0.17 } : p)) };
+  });
+  const res = analyzeForm('romanian-deadlift', wide);
+  assert.equal(res.view, 'side');
+  assert.equal(res.X.slant, false);
+  assert.equal(res.total, 3);
 });

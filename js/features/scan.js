@@ -202,7 +202,7 @@ export function register(app) {
       [, pose] = await Promise.all([stage.camera({ height: 1080 }), readyPose((t, sub) => stage.open && stage.msg(t, sub))]);
       await pose.setMode('VIDEO');
     } catch (e) {
-      if (stage.open) stage.msg('시작하지 못했어요', e.message, 'bad');
+      stage.fail('시작하지 못했어요', e.message);
       return;
     }
     if (!stage.open) return;

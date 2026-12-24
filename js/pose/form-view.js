@@ -1,6 +1,6 @@
 // 자세 판정 결과를 영상 위에 그리기: 뼈대(초록·주황·빨강), 바른 자리(초록 점선)와 화살표
 import { J, BONES, DEG } from './joints.js';
-import { line, dot, tag, COLOR, byLevel } from './draw.js';
+import { line, dot, COLOR, byLevel } from './draw.js';
 
 export function indexAt(frames, t) {
   let [a, b] = [0, frames.length - 1];
@@ -165,12 +165,4 @@ export function drawGhost(ctx, g, to, u = 1) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-}
-// 틀린 곳 옆에 붙이는 짧은 글
-export function drawNote(ctx, f, X, issue, level, to, u = 1) {
-  const n = { trunk: 'shoulder', thigh: 'knee', shin: 'knee', foot: 'heel', upper: 'elbow', fore: 'wrist' }[issue.part[0]];
-  if (!n) return;
-  const leg = ['knee', 'heel'].includes(n);
-  const [x, y] = to(f.lm[J[n + (leg ? X.leg : X.s)]]);
-  tag(ctx, x + 14 * u, y - 16 * u, issue.text, byLevel(level), u);
 }

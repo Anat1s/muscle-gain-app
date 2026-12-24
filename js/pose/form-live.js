@@ -26,6 +26,7 @@ const needLegs = (spec) => spec.checks.some((id) => CHECKS[id].part.some((p) => 
 // 자리를 잘 잡았는지: ok | none | out(화면 밖) | far | turnSide(옆으로) | turnFront(앞으로)
 export function placeOf(f, spec, want = spec.view) {
   if (!f) return 'none';
+  if (spec.none) return ['shoulder', 'elbow'].every((n) => ['L', 'R'].some((s) => { const p = f.lm[J[n + s]]; return p.v > 0.5 && p.x > 0 && p.x < f.aspect && p.y > 0 && p.y < 1; })) ? 'ok' : 'out';
   const at = (n, s) => f.lm[J[n + s]];
   const both = (n) => ['L', 'R'].map((s) => at(n, s));
   const seen = (n) => both(n).some((p) => p.v > 0.5 && p.x > 0 && p.x < f.aspect && p.y > 0 && p.y < 1);
@@ -58,9 +59,12 @@ const EVERY = 0.35;
 const END_WAIT = 10; // 마지막 횟수 뒤 이만큼 쉬면 끝난 것으로 봄
 const LONGEST = 240;
 
+// 끝난 뒤 폰을 끄러 걸어오는 동안은 빼고 분석
+export const doneFrames = (coach, tail = 1.2) => (coach.lastRep === null ? coach.frames : coach.frames.filter((f) => f.t <= coach.lastRep + tail));
+
 export class LiveCoach {
   constructor(exId, want) {
-    Object.assign(this, { exId, spec: specOf(exId), want, state: 'place', frames: [], recent: [], count: 0, level: 0, cue: '', okSince: null, firstSeen: null, lastCheck: 0, lastRep: null, cued: {}, talk: 0 });
+    Object.assign(this, { exId, spec: specOf(exId), want, state: 'place', frames: [], recent: [], count: 0, level: 0, cue: '', okSince: null, firstSeen: null, lastCheck: 0, lastRep: null, left: null, cued: {}, talk: 0, found: [], X: null });
   }
 
   // 한 장 넣기. say 는 이번에 말할 것(없으면 ''), start 는 지금부터 기록하라는 뜻
@@ -73,14 +77,15 @@ export class LiveCoach {
     if (f) this.firstSeen ??= t;
     this.okSince = at === 'ok' ? this.okSince ?? t : null;
     // 기구에 다리가 가려지는 것처럼 끝까지 다 안 보일 수도 있으니, 12초가 지나면 그냥 시작
-    if ((this.okSince !== null && t - this.okSince > 1) || (f && t - this.firstSeen > 12)) {
-      this.state = 'go';
-      this.t0 = t;
-      this.lastMove = t;
-      return { state: 'go', start: true, say: '시작하세요', count: 0, level: 0, cue: '' };
-    }
+    if ((this.okSince !== null && t - this.okSince > 1) || (f && t - this.firstSeen > 12)) return this.begin(t);
     const [msg, sub] = PLACE[at];
     return { state: 'place', at, msg, sub, say: at === 'ok' ? '' : msg };
+  }
+
+  begin(t) {
+    this.state = 'go';
+    this.t0 = t;
+    return { state: 'go', start: true, say: '시작하세요', count: 0, level: 0, cue: '', left: null };
   }
 
   go(f, t) {
@@ -89,19 +94,22 @@ export class LiveCoach {
       this.frames.push(g);
       if (!this.recent.length || t - this.recent.at(-1).t > 0.07) this.recent.push(g);
     }
-    const out = { state: 'go', say: '', count: this.count, level: this.level, cue: this.cue, left: null };
+    const out = { state: 'go', say: '', count: this.count, level: this.level, cue: this.cue, left: this.left };
     if (t - this.t0 > LONGEST) return this.end(out);
+    if (this.spec.none) return out; // 자동으로 볼 수 없는 운동은 찍기만 하고, 끝내기를 눌러서 마침
     if (t - this.lastCheck < EVERY) return out;
     this.lastCheck = t;
     while (this.recent.length && t - this.recent[0].t > WINDOW) this.recent.shift();
     const res = analyzeForm(this.exId, this.recent, { live: true });
+    this.X = res.X || null;
     if (this.spec.hold) this.holding(res, t, out); else this.counting(res, t, out);
     Object.assign(out, { count: this.count, level: this.level, cue: this.cue });
     if (this.lastRep !== null) {
       const quiet = t - this.lastRep;
       const wait = this.spec.hold ? 4 : END_WAIT;
       if (quiet > wait) return this.end(out);
-      if (quiet > wait - 3.2) out.left = Math.ceil(wait - quiet);
+      this.left = quiet > wait - 3.2 ? Math.max(1, Math.ceil(wait - quiet)) : null;
+      out.left = this.left;
     }
     return out;
   }
@@ -114,6 +122,7 @@ export class LiveCoach {
     this.lastRep = fresh.at(-1).t1;
     const found = [...fresh.at(-1).found].sort((a, b) => b.level - a.level);
     this.level = found[0]?.level || 0;
+    this.found = found;
     // 같은 말은 두 번에 한 번만. 고친 뒤 처음에는 칭찬
     const id = found.find((x) => !(this.cued[x.id] > this.count - 2))?.id;
     this.cue = found.length ? CHECKS[found[0].id].cue : '';
@@ -135,6 +144,7 @@ export class LiveCoach {
     const found = [...last.found].sort((a, b) => b.level - a.level);
     const now = found.find((x) => x.dir * res.X.M[x.k].at(-1) > x.dir * x.warn);
     this.level = now?.level || 0;
+    this.found = now ? [now] : [];
     this.cue = now ? CHECKS[now.id].cue : '';
     if (now && t - this.talk > 5) { this.talk = t; out.say = this.cue; } else if (sec >= 10 && Math.floor(sec / 10) > Math.floor(this.count / 10)) out.say = `${Math.floor(sec / 10) * 10}초`;
     this.count = Math.max(this.count, sec);
@@ -144,6 +154,15 @@ export class LiveCoach {
     this.state = 'done';
     return { ...out, state: 'done', say: '수고했어요. 기록을 마칠게요' };
   }
+}
+
+// 시각을 맞춰 볼 장면: 몸이 빨리 움직이는 때일수록 어긋남이 잘 보임
+export function probeTimes(res, n = 6) {
+  const { frames, reps } = res;
+  if (!frames.length) return [];
+  if (!reps.length || res.spec?.hold) return Array.from({ length: n }, (_, i) => frames[Math.floor(((i + 0.5) / n) * frames.length)].t);
+  const mids = reps.flatMap((r) => [(r.t0 + r.tm) / 2, (r.tm + r.t1) / 2]);
+  return mids.length <= n ? mids : Array.from({ length: n }, (_, i) => mids[Math.floor(((i + 0.5) / n) * mids.length)]);
 }
 
 // 녹화한 영상의 시각과 실시간 기록의 시각 차이 찾기: 영상에서 다시 잰 몇 장(probes)이 기록과 가장 잘 겹치는 만큼

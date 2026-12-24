@@ -37,7 +37,7 @@ export function backCurve(f, dir = 0) {
 
 // 등을 볼 장면: 횟수마다 팔을 편 채 가장 많이 숙인 때 (팔을 당기면 팔꿈치가 등 윤곽을 가림)
 export function backMoments(res, max = 8) {
-  if (!res.spec?.checks.includes('round') || res.view !== 'side') return [];
+  if (!res.X || !res.spec.checks?.includes('round') || res.view !== 'side') return [];
   const { M } = res.X;
   const reps = res.reps.length > max ? res.reps.filter((_, i) => i % Math.ceil(res.reps.length / max) === 0) : res.reps;
   return reps.flatMap((r) => {

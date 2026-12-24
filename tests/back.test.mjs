@@ -62,3 +62,8 @@ test('루마니안 데드리프트: 가장 숙인 장면을 골라 재고, 두 �
 test('등을 볼 필요가 없는 운동은 재지 않음', () => {
   assert.deepEqual(backMoments(analyzeForm('back-squat', clip((k) => sideMan({ shin: 24 * k, thigh: 88 * k, trunk: 4 + 34 * k, arm: 40, elbow: 120 })))), []);
 });
+
+test('횟수가 없거나 자동으로 보지 않는 운동은 등을 볼 장면도 없음', () => {
+  assert.deepEqual(backMoments(analyzeForm('farmers-carry', clip(() => sideMan(), { reps: 1 }))), []);
+  assert.deepEqual(backMoments(analyzeForm('deadlift', [])), []);
+});

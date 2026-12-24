@@ -7,7 +7,7 @@ import { MUSCLE_KO } from '../demo/muscles.js';
 import { workoutOn, lastSets, setsText, setDefaults, completeSet, focusEntry, remaining, weightStep } from '../workout.js';
 import { startRest, stopRest, addRest, restState, onRest, hideRestBar, keepAwake } from '../timer.js';
 import { clock } from '../rest-clock.js';
-import { esc, fmt1, fmtDate, I, header, toast, confirmBox, restText } from '../ui.js';
+import { esc, fmt1, fmtDate, I, header, toast, confirmBox } from '../ui.js';
 
 export function register(app) {
   let ei = null; // 보고 있는 운동
@@ -231,6 +231,5 @@ export function register(app) {
     const si = n.sets.findIndex((s) => !s.done);
     const sec = e.target?.rest || recommend(load(), e.exId)?.rest || 90;
     startRest(sec, si < 0 ? '' : `다음 ${EX_BY_ID[n.exId]?.name} ${si + 1}세트`);
-    app.lastRest = restText(sec);
   };
 }

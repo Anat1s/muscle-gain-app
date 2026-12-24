@@ -35,7 +35,7 @@ export class Stage {
       unlockSound();
       if (c === 'close') this.close();
       else if (c === 'voice') this.toggleVoice();
-      else if (c === 'flip') this.camera(null, true);
+      else if (c === 'flip') this.camera(null, true).catch((err) => this.fail('카메라를 바꾸지 못했어요', err.message));
       else this.onAct(c);
     });
     this.watch = new ResizeObserver(() => this.resize());
@@ -85,6 +85,7 @@ export class Stage {
   }
 
   msg(text, sub = '', tone = '') {
+    if (this.failed) return;
     const box = this.el.querySelector('.cam-msg');
     const key = `${text}|${sub}|${tone}`;
     if (this.last === key) return;
@@ -92,6 +93,14 @@ export class Stage {
     box.className = `cam-msg ${tone}`;
     box.children[0].textContent = text;
     box.children[1].textContent = sub;
+  }
+
+  // 시작하지 못했을 때: 뒤늦게 온 안내가 까닭을 덮지 않게 하고, 닫기만 남김
+  fail(text, sub) {
+    if (!this.open) return;
+    this.msg(text, sub, 'bad');
+    this.failed = true;
+    this.bottom('<button class="btn ghost block" data-c="close">닫기</button>');
   }
 
   bottom(html) { this.el.querySelector('.cam-bottom').innerHTML = html; }

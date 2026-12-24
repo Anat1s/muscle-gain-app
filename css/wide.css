@@ -31,6 +31,11 @@
   .wide2-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .shot, .cmp { width: min(100%, 60vh - 120px); width: min(100%, 60dvh - 120px); }
   .cmp.two { width: 100%; }
+  .fv { width: min(100%, (100vh - 384px) * var(--a)); width: min(100%, (100dvh - 384px) * var(--a)); }
+  .fv-pair.two .fv { width: min(56%, (100vh - 384px) * var(--a)); width: min(56%, (100dvh - 384px) * var(--a)); }
+  .page.fres { grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); }
+  .fphone { width: min(100%, 75vh - 170px); width: min(100%, 75dvh - 170px); }
+  .fphone.flat { width: 100%; }
   .hscroll { flex-wrap: wrap; }
   .demo-chip { flex: 1 1 130px; }
 

@@ -26,6 +26,7 @@ import * as play from './features/play.js';
 import * as body from './features/body.js';
 import * as photos from './features/photos.js';
 import * as scan from './features/scan.js';
+import * as formCheck from './features/form-check.js';
 
 const $app = document.getElementById('app');
 // 화면 하나는 views(그리기)·mounts(그린 뒤)·keeps(일부만 갱신)·leaves(떠날 때)로 이뤄짐. 새 화면은 features/ 에서 등록
@@ -243,6 +244,7 @@ function exBody(e) {
       <div class="chips">${e.muscles.map((m, i) => `<span class="chip static ${i === 0 ? 'on' : ''}">${MUSCLES[m]}</span>`).join('')}<span class="chip static">${esc(e.equip)}</span></div>
       <ol class="cues">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>
       <button class="btn red block" data-act="add-to-today" data-id="${e.id}">오늘 운동에 추가</button>
+      <a class="btn ghost block" href="#/form/${e.id}">${I.form} 내 자세 체크하기</a>
     </section>
     ${recCard(e.id)}
     <section class="card">
@@ -752,6 +754,7 @@ function render({ keepScroll = false } = {}) {
   const same = shown?.name === route.name && shown.arg === route.arg;
   if (same && keepScroll && app.keeps[route.name]?.(route.arg)) return;
   if (shown) app.leaves[shown.name]?.(shown.arg, route);
+  if (shown && shown.name !== route.name) app.from = shown; // 바로 전에 보던 화면
   disposePlayer();
   shown = route;
   const active = TAB_OF[route.name] || route.name;
@@ -1221,7 +1224,7 @@ $app.addEventListener('change', async (ev) => {
 });
 
 // ---------- 시작 ----------
-[play, body, photos, scan].forEach((f) => f.register(app));
+[play, body, photos, scan, formCheck].forEach((f) => f.register(app));
 load();
 route = parseRoute();
 render();

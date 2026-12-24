@@ -161,7 +161,7 @@ export function register(app) {
       hello();
       // 몸에 맞춰 자르는 데 쓰는 파일은 뒤에서 받아 둠 (없어도 찍을 수 있음)
       readyPose().catch(() => {});
-    } catch (e) { stage.msg('카메라를 열지 못했어요', e.message, 'bad'); }
+    } catch (e) { stage.fail('카메라를 열지 못했어요', e.message); }
   }
 
   // ---------- 보기·비교 사진 ----------
