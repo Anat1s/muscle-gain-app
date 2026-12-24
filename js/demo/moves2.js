@@ -86,7 +86,7 @@ S('DRIVE UP', '상대를 들어 올리듯 일어서기', 1.5, CAM.front34, [{ ty
 list.push(two({
   id: 'bench-press', title: 'BARBELL', subtitle: 'BENCH PRESS',
   grip: { hand: 'bar', thumb: PRONATED, exact: true }, prop: { type: 'barbell' }, gear: FLAT, base: LIE, introCamera: CAM.bench,
-}, (u) => both(at('chest', [0.34, mix(-0.01, 0.13, u), mix(0.162, 0.612, u)], [mix(1, 0.9, u), -0.75, -0.6])),
+}, (u) => both(at('chest', [0.34, mix(-0.01, 0.13, u), mix(0.162, 0.674, u)], [mix(1, 0.9, u), -0.75, -0.6])),
 S('PRESS', '발로 바닥을 고정하고 위로 밀기', 1.4, CAM.bench, [trail('handL', 'UP & BACK', [0.1, 0.12, 0.1])], { ease: 'out', hold: 0.5 }),
 S('LOWER', '가슴 아래쪽으로, 팔꿈치는 45~70도', 2.1, CAM.benchHigh, [line('shoulderL', 'elbowL', '45–70°', [0.06, 0.13, 0])])));
 
@@ -96,7 +96,7 @@ list.push(two({
   grip: { hand: 'bar', thumb: PRONATED, space: 'world', exact: true }, prop: { type: 'dumbbells', axis: 'hand' },
   gear: [{ type: 'seat', h: 0.42, root: INC.root, pitch: -52, len: 0.86 }],
   base: { ...INC, ...feet(0.23, 0.08, 0.5), ...knees([0.35, 1, 0.8]), ...yaws(12) }, introCamera: cam([4.2, 1.9, 4.0], [0, 0.85, -0.1]),
-}, (u) => both(at('hang', [mix(0.21, 0.02, u ** 1.2), mix(0.045, 0.645, u), mix(0.13, 0.03, u)], [1, mix(-1, -0.6, u), mix(-0.5, 0.2, u)])),
+}, (u) => both(at('hang', [mix(0.21, 0.02, u ** 1.2), mix(0.045, 0.722, u), mix(0.13, 0.03, u)], [1, mix(-1, -0.6, u), mix(-0.5, 0.2, u)])),
 S('PRESS', '윗가슴으로 밀어 천장 쪽으로', 1.4, cam([3.9, 1.8, 4.3], [0, 0.9, -0.1]), [trail('handL', 'UP', [0.12, 0.1, 0]), trail('handR')], { ease: 'out', hold: 0.5 }),
 S('LOWER', '덤벨은 가슴 위쪽 옆으로 깊게', 2.2, cam([4.9, 1.9, 2.5], [0, 0.9, -0.1]), [dot('chest', 'UPPER CHEST', [0.1, 0.2, 0.1], { labelColor: 'red' })])));
 
@@ -110,7 +110,7 @@ list.push(two({
   const p = mix(10, 27, u);
   const pose = { pelvis: [p, 0, 0], spine: [mix(1, 4, u), 0, 0], chest: [mix(0, 2, u), 0, 0], neck: [mix(-4, -10, u), 0, 0], head: [mix(-4, -10, u), 0, 0] };
   const o = fk({ ...pose, root: [0, 0, 0] });
-  pose.root = [0, DY + mix(0.615, 0.29, u) - o.shL[1], mix(0.0, 0.11, u) - o.shL[2]];
+  pose.root = [0, DY + mix(0.643, 0.29, u) - o.shL[1], mix(0.0, 0.11, u) - o.shL[2]];
   const h = add(pose.root, o.hipL);
   return { ...pose, footL: [0.07, h[1] - 0.66, h[2] - 0.36], footR: [-0.07, h[1] - 0.62, h[2] - 0.4], ...both(at('world', [0.28, DY, 0.0], [0.3, 0.15, -1], { wrist: 48 })) };
 }, S('LOWER', '가슴을 살짝 앞으로, 팔꿈치 90도까지', 2.1, cam([5.0, 1.9, 2.0], [0, 1.3, 0]), [trail('shoulderL', 'LEAN FORWARD', [0, 0.02, 0.32])], { hold: 0.3 }),

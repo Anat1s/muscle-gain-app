@@ -2,7 +2,7 @@
 // 각 동작은 pose(u) 하나로 정의: u = 0(시작) → 1(끝). sweep()이 촘촘한 키프레임으로 바꿔 관절이 호를 그리며 움직임
 // 좌표와 markers 설명은 demos.js, 기구 종류는 gear.js, 공용 도구는 pose-kit.js 참고
 import {
-  DEG, mix, mixV, norm, add, mul, rotX, sweep, arm, flip, both, at, shoulderAt, rootFromHip, feet, knees, yaws, pitches, cam, CAM, trail, dot, core, line, two, S, PRONATED, SUPINATED, FORWARD, STAND, sin, cos,
+  DEG, mix, mixV, norm, add, mul, rotX, sweep, arm, flip, both, at, shoulderAt, rootFromHip, feet, knees, yaws, pitches, cam, CAM, trail, dot, core, line, two, S, PRONATED, SUPINATED, FORWARD, STAND, sin, cos, fk, raisedShoulder,
 } from './pose-kit.js';
 
 const list = [];
@@ -108,7 +108,7 @@ export const FLAT = [{ type: 'bench', h: 0.44, len: 1.24, at: [0, 0, -0.42] }];
 list.push(two({
   id: 'close-grip-bench', title: 'CLOSE-GRIP', subtitle: 'BENCH PRESS',
   grip: { hand: 'bar', thumb: PRONATED, exact: true }, prop: { type: 'barbell' }, gear: FLAT, base: LIE, introCamera: CAM.bench,
-}, (u) => both(at('chest', [0.19, mix(-0.045, 0.13, u), mix(0.165, 0.645, u)], [mix(0.7, 0.9, u), -1, -0.2])),
+}, (u) => both(at('chest', [0.19, mix(-0.045, 0.13, u), mix(0.165, 0.69, u)], [mix(0.7, 0.9, u), -1, -0.2])),
 S('PRESS', '손은 어깨너비, 팔꿈치는 몸 가까이', 1.4, CAM.bench, [trail('handL', 'ELBOWS IN', [0.1, 0.12, 0.1])], { ease: 'out', hold: 0.5 }),
 S('LOWER', '가슴 아래쪽으로 천천히', 2.0, CAM.benchHigh, [line('handL', 'handR', 'SHOULDER WIDTH', [0, 0.14, 0])])));
 
@@ -117,7 +117,8 @@ list.push(two({
   grip: { hand: 'bar', thumb: PRONATED, exact: true }, prop: { type: 'barbell' }, gear: FLAT, base: LIE, introCamera: CAM.bench,
 }, (u) => {
   const a = mix(27, 108, u) * DEG; // 아래팔이 머리 쪽으로 눕는 각도
-  return both(arm('chest', [-0.02, 0.3, 1], [-0.05, sin(a), cos(a)]));
+  const h = arm('chest', [-0.02, 0.3, 1], [-0.05, sin(a), cos(a)]);
+  return both({ ...h, p: add(h.p, [0, 0.065, 0.04]) }); // 팔을 들면 어깨도 따라 올라가는 만큼
 }, S('LOWER', '위팔은 고정, 팔꿈치만 굽혀 이마 뒤로', 2.1, CAM.benchSide, [trail('handL', 'BEHIND HEAD', [0, 0.05, -0.28]), dot('elbowL', 'ELBOW STILL', [0, 0.08, 0.28])], { hold: 0.4 }),
 S('EXTEND', '팔꿈치를 펴서 위로', 1.4, CAM.benchHigh, [trail('handL', 'UP', [0.1, 0.14, 0])], { ease: 'out' })));
 
@@ -144,7 +145,7 @@ S('LOWER', '손끝까지 굴려 내리기', 1.8, cam([2.4, 1.6, 4.2], [0, 0.72, 
 list.push(two({
   id: 'db-bench', title: 'DUMBBELL', subtitle: 'BENCH PRESS',
   grip: { hand: 'bar', thumb: PRONATED, exact: true }, prop: { type: 'dumbbells', axis: 'hand' }, gear: FLAT, base: LIE, introCamera: CAM.bench,
-}, (u) => both(at('chest', [mix(0.4, 0.21, u ** 1.3), mix(0.0, 0.13, u), mix(0.15, 0.64, u)], [1, mix(-0.65, -0.4, u), -0.7])),
+}, (u) => both(at('chest', [mix(0.4, 0.21, u ** 1.3), mix(0.0, 0.13, u), mix(0.15, 0.69, u)], [1, mix(-0.65, -0.4, u), -0.7])),
 S('PRESS', '가슴을 모으는 느낌으로 위로', 1.4, CAM.bench, [trail('handL', 'IN & UP', [0.12, 0.12, 0]), trail('handR')], { ease: 'out', hold: 0.5 }),
 S('LOWER', '가슴 옆까지 깊게, 팔꿈치는 45~70도', 2.1, CAM.benchHigh, [line('shoulderL', 'elbowL', '45–70°', [0.05, 0.13, 0])])));
 
@@ -220,21 +221,27 @@ list.push(two({
   gear: [{ type: 'rower', h: 0.275, foot: [0, 0.3, 0.895, -12] }, { type: 'tower', at: [0, 0, 1.68], yaw: 180, pulley: 0.6 }],
   base: { ...feet(0.13, 0.27, 0.79), ...pitches(-78), ...yaws(4), ...knees([0.2, 1, 0.2]) }, introCamera: cam([4.6, 1.7, 3.0], [0, 0.72, 0.4]),
 }, (u) => {
-  const p = mix(16, -7, u);
-  const pose = { root: rootFromHip(ROW_HIP, p), pelvis: [p, 0, 0], spine: [mix(6, 0, u), 0, 0], chest: [mix(5, -5, u), 0, 0], neck: [mix(-8, 2, u), 0, 0], head: [mix(-8, 2, u), 0, 0] };
-  const sh = shoulderAt(pose);
-  const start = [0.06, 0.72, sh[2] + 0.6];
+  const p = mix(12, -7, u);
+  const pose = { root: rootFromHip(ROW_HIP, p), pelvis: [p, 0, 0], spine: [mix(4, 0, u), 0, 0], chest: [mix(4, -5, u), 0, 0], neck: [mix(-6, 2, u), 0, 0], head: [mix(-6, 2, u), 0, 0] };
+  const sh = raisedShoulder(fk(pose), norm([0, -0.35, 1]));
+  const start = [0.06, 0.74, sh[2] + Math.sqrt(0.648 ** 2 - (sh[1] - 0.74) ** 2 - (sh[0] - 0.06) ** 2)]; // 팔을 거의 다 편 자리
   const end = [0.065, 0.69, 0.235];
   return { ...pose, ...both(at('world', mixV(start, end, u), norm(mixV([0.6, -1, 0], [0.6, -0.8, -0.8], u)))) };
 }, S('PULL', '가슴 펴고 손잡이를 배꼽 쪽으로', 1.4, cam([5.2, 1.4, 1.4], [0, 0.72, 0.4]), [trail('elbowL', 'ELBOWS BACK', [0, 0.16, -0.1])], { ease: 'out', hold: 0.6 }),
 S('STRETCH', '풀 때 날개뼈까지 앞으로 늘리기', 2.0, cam([-3.7, 2.1, -3.0], [0, 0.75, 0.35]), [line('pelvis', 'head', 'TALL SPINE', [0, 0.2, 0])])));
 
+const SWEEP = { ...STAND, root: [0, 0.965, -0.16], pelvis: [22, 0, 0], spine: [3, 0, 0], neck: [-10, 0, 0], head: [-6, 0, 0], ...feet(0.13, 0.08, 0) };
 list.push(two({
   id: 'straight-arm-pulldown', title: 'STRAIGHT-ARM', subtitle: 'PULLDOWN',
   grip: { hand: 'bar', thumb: PRONATED, exact: true }, prop: { type: 'cable', kind: 'bar', len: 0.62, from: [0, 2.05, 1.05] },
   gear: [{ type: 'tower', at: [0, 0, 1.23], yaw: 180, pulley: 2.05 }],
-  base: { ...STAND, root: [0, 0.965, -0.16], pelvis: [22, 0, 0], spine: [3, 0, 0], neck: [-10, 0, 0], head: [-6, 0, 0], ...feet(0.13, 0.08, 0) }, introCamera: cam([4.8, 1.8, 2.4], [0, 1.1, 0.35]),
-}, (u) => { const a = mix(26, -74, u) * DEG; return both(arm('hang', [0.05, sin(a) - 0.12, cos(a)], [0.0, sin(a) + 0.03, cos(a) + 0.03])); },
+  base: SWEEP, introCamera: cam([4.8, 1.8, 2.4], [0, 1.1, 0.35]),
+}, (u) => {
+  const a = mix(26, -74, u) * DEG;
+  const h = arm('hang', [0.05, sin(a) - 0.12, cos(a)], [0.0, sin(a) + 0.03, cos(a) + 0.03]);
+  const f = fk(SWEEP);
+  return both({ ...h, p: add(h.p, raisedShoulder(f, norm(h.p)), mul(f.shL, -1)) }); // 팔을 들면 어깨도 따라 올라가는 만큼
+},
 S('SWEEP DOWN', '팔은 거의 편 채 허벅지까지', 1.5, cam([5.2, 1.6, 0.9], [0, 1.1, 0.35]), [trail('handL', 'BIG ARC', [0, 0.02, 0.26])], { ease: 'out', hold: 0.6 }),
 S('RETURN', '광배가 늘어나는 걸 느끼며 올리기', 2.1, cam([-3.6, 2.0, -3.4], [0, 1.1, 0.3]), [dot('shoulderL', 'LATS', [0.05, -0.24, -0.1], { labelColor: 'red' })])));
 

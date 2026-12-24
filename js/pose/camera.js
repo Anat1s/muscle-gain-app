@@ -97,34 +97,33 @@ export function eachFrame(video, fn) {
   return () => { on = false; if (viaVideo) video.cancelVideoFrameCallback(id); else cancelAnimationFrame(id); };
 }
 
-// 영상 파일을 소리 없이 틀면서 1초에 fps 장쯤 onFrame(영상 속 시각) 실행.
-// 계산이 느린 폰에서는 천천히 틀어서 장면이 빠지지 않게 하고, 재생이 안 되면 한 장씩 옮겨 가며 뽑음
+// 영상 파일을 소리 없이 틀면서 1초에 fps 장쯤 onFrame(영상 속 시각) 실행. 시각 순서가 아닐 수 있으니 받는 쪽에서 정렬할 것
+// 한 장 계산하는 데 걸리는 시간을 재서 그에 맞는 빠르기로 틀고, 그래도 빠진 구간은 나중에 한 장씩 채움
 export async function sampleVideo(video, { fps = 12, onFrame, onProgress = () => {}, signal = {} }) {
   const total = video.duration;
   const gap = 1 / fps;
+  const holes = [];
   let last = -1;
-  let rate = 1;
-  const take = (t) => { last = t; onFrame(t); onProgress(Math.min(1, t / total)); };
-  await seek(video, 0);
-  if ('requestVideoFrameCallback' in video) {
+  let cost = 0;
+  const run1 = (t) => { const a = performance.now(); onFrame(t); const ms = performance.now() - a; cost = cost ? cost * 0.75 + ms * 0.25 : ms; };
+  const take = (t) => { if (last >= 0 && t - last > gap * 2.2) holes.push([last, t]); last = t; run1(t); onProgress(Math.min(1, t / total)); };
+  const single = async (t) => { await seek(video, t); take(t); };
+  await single(0); // 첫 계산은 준비 때문에 오래 걸려서 영상을 멈춘 채로
+  cost = 0;
+  await single(gap);
+  await single(gap * 2);
+  if ('requestVideoFrameCallback' in video && total > 1) {
     let beat = performance.now();
-    let recent = [];
     let id = 0;
+    const pace = () => { const r = Math.round(Math.max(0.25, Math.min(2.5, (gap * 1000) / (cost * 1.3 + 8))) * 10) / 10; if (r !== video.playbackRate) video.playbackRate = r; };
     const run = (now, meta) => {
       id = video.requestVideoFrameCallback(run);
       beat = performance.now();
-      const t = meta.mediaTime;
-      if (t < last + gap * 0.85) return;
-      if (last >= 0) recent.push(t - last);
-      take(t);
-      if (recent.length >= 6) {
-        const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
-        recent = [];
-        const want = mean > gap * 1.35 ? rate * Math.max(0.5, (gap * 1.15) / mean) : mean < gap * 1.1 ? rate * 1.3 : rate;
-        const r = Math.max(0.2, Math.min(2.5, want));
-        if (Math.abs(r - rate) > 0.05) { rate = r; video.playbackRate = r; }
-      }
+      if (meta.mediaTime < last + gap * 0.85) return;
+      take(meta.mediaTime);
+      pace();
     };
+    pace();
     id = video.requestVideoFrameCallback(run);
     try {
       await video.play();
@@ -138,13 +137,10 @@ export async function sampleVideo(video, { fps = 12, onFrame, onProgress = () =>
     video.cancelVideoFrameCallback(id);
     video.pause();
     video.playbackRate = 1;
-    if (video.ended || signal.aborted) return;
   }
-  for (let t = last < 0 ? 0 : last + gap; t < total - 0.02 && !signal.aborted; t += gap) {
-    await seek(video, t);
-    take(t);
-    await new Promise((r) => { setTimeout(r); });
-  }
+  const rest = async (list) => { for (const t of list) { if (signal.aborted) return; await seek(video, t); run1(t); await new Promise((r) => { setTimeout(r); }); } };
+  if (!video.ended) for (let t = last + gap; t < total - 0.02 && !signal.aborted; t += gap) { await single(t); await new Promise((r) => { setTimeout(r); }); }
+  await rest(holes.flatMap(([a, z]) => Array.from({ length: Math.max(0, Math.round((z - a) / gap) - 1) }, (_, i) => a + ((z - a) * (i + 1)) / Math.round((z - a) / gap))).slice(0, 60));
 }
 
 // 지금 장면을 그림으로 (긴 쪽 max 픽셀까지)

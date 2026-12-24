@@ -240,8 +240,9 @@ export function register(app) {
           await openVideo(v, file);
           await pose.setMode('VIDEO');
           const frames = [];
-          await sampleVideo(v, { fps: 8, signal, onFrame: (t) => { if (t < 90) frames.push(pose.video(v, t)); }, onProgress: (p) => b.set('영상을 보는 중', '정면·옆·뒤를 찾고 있어요', p) });
-          for (const [k, x] of Object.entries(pickStills(frames))) {
+          await sampleVideo(v, { fps: 8, signal, onFrame: (t) => { if (t < 90) frames.push(pose.video(v, t) || { t, none: true }); }, onProgress: (p) => b.set('영상을 보는 중', '정면·옆·뒤를 찾고 있어요', p) });
+          frames.sort((x, y) => x.t - y.t);
+          for (const [k, x] of Object.entries(pickStills(frames.map((f) => (f.none ? null : f))))) {
             if (signal.aborted) return;
             await seek(v, x.t);
             await wait(80);
