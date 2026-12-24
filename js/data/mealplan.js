@@ -86,15 +86,40 @@ function fit(spec, kcal, protein) {
   return items;
 }
 
+const serve = ([name, spec], kcal, protein) => dish(name, fit(spec, kcal, protein));
+function dish(name, list) {
+  return {
+    name, kcal: sum(list, 'kcal'), p: sum(list, 'p'),
+    items: list.map(([key, qty]) => ({ name: F[key][0], unit: F[key][1], qty, kcal: F[key][2] * qty, p: F[key][3] * qty, c: F[key][4] * qty, f: F[key][5] * qty })),
+  };
+}
+// 조금만 남았거나 자기 전에 먹는 가벼운 것 (분량이 정해져 있음)
+const BITES = [
+  ['우유 한 잔', 'milk:1'],
+  ['삶은 달걀 두 개', 'egg:2'],
+  ['요거트와 아몬드', 'yogurt:1 nuts:0.5'],
+  ['땅콩버터 토스트 한 장', 'bread:1 pb:1'],
+  ['바나나와 우유', 'banana:1 milk:1'],
+  ['프로틴 우유', 'whey:1 milk:1'],
+  ['바나나 요거트', 'yogurt:1 banana:1 nuts:0.5'],
+  ['고구마와 우유', 'potato:1 milk:1'],
+  ['프로틴 바나나 우유', 'whey:1 milk:1 banana:1'],
+  ['바나나와 달걀, 우유', 'banana:1 egg:2 milk:1'],
+  ['땅콩버터 토스트와 우유', 'bread:2 pb:1 milk:1'],
+];
+// kcal 안에서 먹을 수 있는 것을 많이 채우는 순서로. 다 넘치면 가장 가벼운 것 하나
+export function bites(kcal) {
+  const all = BITES.map(([name, spec]) => dish(name, spec.split(' ').map((s) => { const [k, q] = s.split(':'); return [k, Number(q)]; }))).sort((a, b) => b.kcal - a.kcal);
+  const ok = all.filter((m) => m.kcal <= kcal * 1.1);
+  return ok.length ? ok.slice(0, 5) : all.slice(-1);
+}
+// 한 끼 메뉴 전부를 이 양에 맞춰서
+export const slotMenus = (id, kcal, protein) => MEAL_SLOTS.find((s) => s.id === id).menus.map((m) => serve(m, kcal, protein));
+
 // day: 날짜마다 다른 메뉴가 나오게 하는 번호, shift: '다른 메뉴'를 누른 횟수
 export function mealPlan(target, day, shift = {}) {
-  return MEAL_SLOTS.map((slot, i) => {
-    const [name, spec] = slot.menus[(day + i + (shift[slot.id] || 0)) % slot.menus.length];
-    const fitted = fit(spec, target.kcal * slot.share, target.protein * slot.share);
-    return {
-      id: slot.id, slot: slot.name, name,
-      kcal: sum(fitted, 'kcal'), p: sum(fitted, 'p'),
-      items: fitted.map(([key, qty]) => ({ name: F[key][0], unit: F[key][1], qty, kcal: F[key][2] * qty, p: F[key][3] * qty, c: F[key][4] * qty, f: F[key][5] * qty })),
-    };
-  });
+  return MEAL_SLOTS.map((slot, i) => ({
+    id: slot.id, slot: slot.name,
+    ...serve(slot.menus[(day + i + (shift[slot.id] || 0)) % slot.menus.length], target.kcal * slot.share, target.protein * slot.share),
+  }));
 }

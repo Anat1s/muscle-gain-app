@@ -62,8 +62,14 @@ function measure(frames, spec) {
   const vis = (s) => frames.reduce((a, f) => a + NEED.reduce((b, n) => b + f.lm[J[n + s]].v, 0), 0);
   let s = vis('L') >= vis('R') ? 'L' : 'R';
   const at = (f, n, sd = s) => f.lm[J[n + sd]];
-  const armRange = (sd) => { const e = frames.map((f) => angle(at(f, 'shoulder', sd), at(f, 'elbow', sd), at(f, 'wrist', sd))); return quant(e, 0.92) - quant(e, 0.08); };
-  if (spec.oneArm) s = armRange('L') >= armRange('R') ? 'L' : 'R';
+  const armAt = (f, sd) => ['shoulder', 'elbow', 'wrist'].map((n) => at(f, n, sd));
+  const spread = (a) => quant(a, 0.92) - quant(a, 0.08);
+  // 손이 어깨~엉덩이 선에서 떨어진 거리 (몸통 길이 = 1). 노를 젓듯 당기는 동작에서 팔꿈치 각도보다 잘 잡힘
+  const offLine = (f, sd) => { const [a, h, q] = [at(f, 'shoulder', sd), at(f, 'hip', sd), at(f, 'wrist', sd)]; const l = len(a, h) || 1; return Math.abs((h.x - a.x) * (q.y - a.y) - (h.y - a.y) * (q.x - a.x)) / l / l; };
+  if (spec.oneArm) {
+    const move = (sd) => spread(frames.map((f) => (spec.signal[0] === 'handOff' ? offLine(f, sd) : angle(...armAt(f, sd)))));
+    s = move('L') >= move('R') ? 'L' : 'R';
+  }
   const d = median(frames.map(facing)) < 0 ? -1 : 1;
   // 몸통 길이. 누워서 발쪽에서 찍으면 몸통이 짧게 보이므로 어깨너비로도 어림
   const T = Math.max(quant(frames.map((f) => len(at(f, 'shoulder'), at(f, 'hip'))), 0.8), quant(frames.map((f) => Math.abs(shoulderSpan(f))), 0.8) * 1.25);
@@ -73,10 +79,25 @@ function measure(frames, spec) {
     const ahead = median(frames.map((f) => d * (at(f, 'ankle', 'L').x - at(f, 'ankle', 'R').x)));
     leg = ahead > 0 ? 'L' : 'R';
   }
+  // 팔이 옆모습 그대로 움직이는 운동(flat)에서 팔 마디가 갑자기 짧아 보이면, 몸에 겹쳐서 잘못 짚은 장면
+  // 두 팔이 늘 같이 움직이는 운동('both')이면 그 순간만 반대쪽 팔을 보고, 아니면 버림
+  const flat = side ? spec.flat : null;
+  const usual = {};
+  if (flat) for (const sd of ['L', 'R']) { const l = frames.map((f) => { const [a, e, q] = armAt(f, sd); return [len(a, e), len(e, q)]; }); usual[sd] = [0, 1].map((k) => quant(l.map((x) => x[k]), 0.9)); }
+  const lost = (f, sd) => { const [a, e, q] = armAt(f, sd); return len(a, e) < usual[sd][0] * 0.62 || len(e, q) < usual[sd][1] * 0.45; };
+  const armOf = (f) => {
+    if (!flat || !lost(f, s)) return s;
+    const other = s === 'L' ? 'R' : 'L';
+    return flat === 'both' && !lost(f, other) ? other : null;
+  };
   // 허벅지 기울기(0 = 바닥과 나란함)는 엉덩이와 무릎의 높이 차이로 잼. 비스듬히 찍거나 무릎을 벌려도 높이는 그대로임
   // 양쪽을 평균하면 카메라가 높거나 낮아서 생기는 차이도 줄어듦
   const thighLen = { L: 0, R: 0 };
   for (const k of ['L', 'R']) thighLen[k] = quant(frames.map((f) => len(at(f, 'hip', k), at(f, 'knee', k))), 0.95);
+  // 서 있을 때보다 엉덩이가 얼마나 내려왔는지 (다리 길이 = 1). 앞뒤 5초 안에 똑바로 서 있던 장면과 비교
+  const stood = spec.checks.includes('rdlKnee') ? frames.flatMap((f, i) => { const [a, h] = [at(f, 'shoulder'), at(f, 'hip')]; return h.y - a.y > Math.abs(h.x - a.x) * 2 ? [i] : []; }) : [];
+  const legLen = median(stood.map((k) => at(frames[k], 'ankle').y - at(frames[k], 'hip').y));
+  const dropOf = (i) => (at(frames[i], 'hip').y - median(stood.filter((k) => Math.abs(frames[k].t - frames[i].t) < 5).map((k) => at(frames[k], 'hip').y))) / legLen;
   const thighOf = (f, k) => Math.asin(Math.max(-1, Math.min(1, (at(f, 'knee', k).y - at(f, 'hip', k).y) / thighLen[k]))) * DEG;
   const thighAt = (f) => {
     if (spec.frontLeg) return thighOf(f, leg);
@@ -87,25 +108,31 @@ function measure(frames, spec) {
   const set = (k, i, v) => { (M[k] ||= new Array(frames.length).fill(NaN))[i] = v; };
   const ok = (...p) => p.every((q) => q.v > 0.3);
   frames.forEach((f, i) => {
-    const p = Object.fromEntries(['ear', 'shoulder', 'elbow', 'wrist', 'hip'].map((n) => [n, at(f, n)]));
+    const seen = armOf(f);
+    const arm = seen || s;
+    const p = Object.fromEntries(['ear', 'shoulder', 'elbow', 'wrist', 'hip'].map((n) => [n, at(f, n, n === 'elbow' || n === 'wrist' ? arm : s)]));
+    const armSh = at(f, 'shoulder', arm);
     for (const n of ['knee', 'ankle', 'heel', 'toe']) p[n] = at(f, n, leg);
     const hipL = at(f, 'hip', leg);
     const w = f.world;
     const three = (a, b, c, sd) => (w && view !== 'side' ? angle3(w[J[a + sd]], w[J[b + sd]], w[J[c + sd]]) : angle(at(f, a, sd), at(f, b, sd), at(f, c, sd)));
-    if (ok(p.shoulder, p.elbow, p.wrist)) set('elbow', i, three('shoulder', 'elbow', 'wrist', s));
+    // 몸에 가린 먼 쪽 팔은 점수(v)가 낮아도, 마디 길이가 그대로면 믿음
+    if (seen && (arm !== s || ok(armSh, p.elbow, p.wrist))) set('elbow', i, three('shoulder', 'elbow', 'wrist', arm));
     if (ok(hipL, p.knee, p.ankle)) {
       set('knee', i, three('hip', 'knee', 'ankle', leg));
       set('thigh', i, thighAt(f));
       set('shin', i, deg(d * (p.knee.x - p.ankle.x), p.ankle.y - p.knee.y));
       set('kneeFwd', i, (d * (p.knee.x - p.toe.x)) / T);
     }
+    if (stood.length) set('drop', i, dropOf(i));
     set('trunk', i, deg(d * (p.shoulder.x - p.hip.x), p.hip.y - p.shoulder.y));
     // 몸통 아래쪽을 기준으로 위팔이 앞으로 벌어진 각 (-180~180)
     const down = deg(p.hip.y - p.shoulder.y, d * (p.hip.x - p.shoulder.x));
     const wrap = (v) => ((v + 540) % 360) - 180;
-    set('armF', i, wrap(down - deg(p.elbow.y - p.shoulder.y, d * (p.elbow.x - p.shoulder.x))));
+    if (seen) set('armF', i, wrap(down - deg(p.elbow.y - armSh.y, d * (p.elbow.x - armSh.x))));
     set('handF', i, wrap(down - deg(p.wrist.y - p.shoulder.y, d * (p.wrist.x - p.shoulder.x))));
-    set('upperUp', i, deg(d * (p.elbow.x - p.shoulder.x), p.shoulder.y - p.elbow.y)); // 위팔을 위로 든 정도: 똑바로 위 = 0
+    if (seen) set('upperUp', i, deg(d * (p.elbow.x - armSh.x), armSh.y - p.elbow.y)); // 위팔을 위로 든 정도: 똑바로 위 = 0
+    set('handOff', i, offLine(f, s));
     set('heel', i, deg(p.toe.y - p.heel.y, Math.abs(p.toe.x - p.heel.x)));
     // 어깨-엉덩이-발목(없으면 무릎)이 한 줄에서 벗어난 각: 엉덩이가 처지면 +, 솟으면 -
     const end = p.ankle.v > 0.4 ? p.ankle : p.knee;
@@ -126,7 +153,6 @@ function measure(frames, spec) {
     set('shY', i, p.shoulder.y / T);
     set('ankX', i, (at(f, 'ankle', 'L').x + at(f, 'ankle', 'R').x) / 2 / T);
     set('size', i, len(p.shoulder, p.hip) / T);
-    set('shrug', i, (p.shoulder.y - (at(f, 'ear', 'L').y + at(f, 'ear', 'R').y) / 2) / T);
     // 정면·뒤에서만 의미 있는 값
     const [l, r] = ['L', 'R'].map((sd) => Object.fromEntries(['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'].map((n) => [n, at(f, n, sd)])));
     const mx = (n) => (l[n].x + r[n].x) / 2;
@@ -135,6 +161,7 @@ function measure(frames, spec) {
     if (sp > T * 0.12) set('kneeW', i, Math.abs(l.knee.x - r.knee.x) / sp);
     set('shift', i, (mx('hip') - mx('ankle')) / T);
     set('hipH', i, (my('ankle') - my('hip')) / T);
+    set('shoulderH', i, (my('hip') - my('shoulder')) / T);
     set('lat', i, deg(mx('shoulder') - mx('hip'), my('hip') - my('shoulder')));
     set('span', i, len(l.wrist, r.wrist) / T);
     const out = (q, sg) => deg(sg * (q.elbow.x - q.shoulder.x), q.elbow.y - q.shoulder.y);
@@ -147,7 +174,7 @@ function measure(frames, spec) {
     set('fore', i, Math.max(...[l, r].map((q) => Math.abs(deg(q.wrist.x - q.elbow.x, q.elbow.y - q.wrist.y)))));
   });
   // legOnly, armOnly: 한쪽만 칠할 때
-  return { M, view, lean, slant: view === 'side' && lean > 0.36, s, leg, d, T, thigh: thighLen[leg], legOnly: spec.frontLeg ? leg : null, armOnly: spec.oneArm ? s : null };
+  return { M, view, lean, slant: view === 'side' && lean > 0.36, s, leg, d, T, thigh: thighLen[leg], legOnly: spec.frontLeg ? leg : null, armOnly: spec.oneArm ? s : null, fixedHand: !!spec.fixedHand, byHand: spec.signal?.[0] === 'handOff' };
 }
 
 // ---------- 횟수 세기 ----------

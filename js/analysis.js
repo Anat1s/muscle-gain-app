@@ -169,9 +169,8 @@ export function weeklyVolume(state, weeks = 8) {
   return res;
 }
 
-// 이번 주 부위별 세트 수 (주동근은 1세트, 보조근은 0.5세트로 계산)
-export function muscleSets(state) {
-  const ws = weekStart(today());
+// 부위별 세트 수. 기본은 이번 주 월요일부터 (주동근은 1세트, 보조근은 0.5세트로 계산)
+export function muscleSets(state, ws = weekStart(today())) {
   const counts = {};
   for (const wo of state.workouts) {
     if (wo.date < ws) continue;

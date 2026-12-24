@@ -287,3 +287,77 @@ test('원판이 엉덩이를 가려 엉덩이 폭이 넓게 잡혀도, 옆으로
   assert.equal(res.X.slant, false);
   assert.equal(res.total, 3);
 });
+
+// ---------- 인식이 잠깐 틀릴 때 ----------
+// 팔이 몸에 겹쳐 안 보일 때처럼, 한쪽 팔꿈치·손목이 어깨 근처로 쭈그러든 장면
+const crumple = (f, sides) => {
+  const lm = f.lm.map((p) => ({ ...p }));
+  for (const s of sides) {
+    const a = lm[J[`shoulder${s}`]];
+    Object.assign(lm[J[`elbow${s}`]], { x: a.x - 0.03, y: a.y + 0.05 });
+    Object.assign(lm[J[`wrist${s}`]], { x: a.x + 0.005, y: a.y + 0.04 });
+  }
+  return { ...f, lm };
+};
+test('팔이 몸에 겹쳐 잠깐 엉뚱하게 잡혀도 횟수가 늘거나 틀렸다고 하지 않음', () => {
+  const down = (k) => sideMan({ arm: 8, elbow: mix(98, 6, k), trunk: 6 });
+  const frames = clip(down, { reps: 4, hold: 0.8 });
+  const deep = frames.map((f) => Math.abs(f.lm[J.wristR].y - f.lm[J.shoulderR].y) > 0.26);
+  for (const sides of [['R'], ['L', 'R']]) {
+    let n = 0;
+    const r = analyzeForm('cable-pushdown', frames.map((f, i) => (deep[i] && ++n % 7 > 2 ? crumple(f, sides) : f)));
+    assert.equal(r.total, 4, sides.join());
+    assert.deepEqual(ids(r), [], sides.join());
+  }
+});
+test('원판에 가려 무릎 점이 앞으로 튀어도 무릎을 굽혔다고 하지 않음', () => {
+  const rdl = (knee) => (k) => sideMan({ shin: 0, thigh: 6 + knee * k, trunk: 2 + 72 * k, arm: 2 + 72 * k, elbow: 4 });
+  const hide = (f) => (f.lm[J.shoulderR].x - f.lm[J.hipR].x > 0.15 ? { ...f, lm: f.lm.map((p, i) => (i === J.kneeR || i === J.kneeL ? { ...p, x: p.x + 0.09 } : p)) } : f);
+  assert.deepEqual(ids(analyzeForm('romanian-deadlift', clip(rdl(26)).map(hide))), []);
+  // 발목까지 같이 가려서 위로 잡혀도 마찬가지
+  const all = (f) => { const h = hide(f); return h === f ? f : { ...h, lm: h.lm.map((p, i) => (i === J.ankleR || i === J.ankleL ? { ...p, y: p.y - 0.09 } : p)) }; };
+  assert.deepEqual(ids(analyzeForm('romanian-deadlift', clip(rdl(26)).map(all))), []);
+  assert.ok(ids(analyzeForm('romanian-deadlift', clip(rdl(80)))).includes('rdlKnee'), '정말 굽힌 것은 찾음');
+});
+test('원암 로우: 손이 몸통 가까이 오는지로 세고 판단함', () => {
+  const pull = (top) => (k) => {
+    const f = sideMan({ trunk: 76, thigh: 20, shin: 4, arm: mix(78, -8, Math.min(1, k * top)), elbow: mix(6, 95, Math.min(1, k * top)) });
+    // 왼손은 벤치를 짚고 가만히
+    const a = f.lm[J.shoulderL];
+    Object.assign(f.lm[J.elbowL], { x: a.x + 0.01, y: a.y + 0.15 });
+    Object.assign(f.lm[J.wristL], { x: a.x + 0.012, y: a.y + 0.285 });
+    return f;
+  };
+  const ok = analyzeForm('one-arm-row', clip(pull(1), { reps: 4 }));
+  assert.equal(ok.total, 4);
+  assert.deepEqual(ids(ok), []);
+  assert.equal(ok.X.armOnly, 'R');
+  assert.ok(ids(analyzeForm('one-arm-row', clip(pull(0.7), { reps: 4 }))).includes('pullShort'));
+  // 맨 위에서 팔꿈치만 잘못 잡혀도 괜찮음
+  const lost = clip(pull(1), { reps: 4 }).map((f) => { const [a, w] = [f.lm[J.shoulderR], f.lm[J.wristR]]; return { ...f, lm: f.lm.map((p, i) => (i === J.elbowR ? { ...p, x: (a.x + w.x) / 2, y: (a.y + w.y) / 2 } : p)) }; });
+  assert.equal(analyzeForm('one-arm-row', lost).total, 4);
+  assert.deepEqual(ids(analyzeForm('one-arm-row', lost)), []);
+});
+test('케이블 크로스오버: 두 손이 모였을 때의 팔 각도는 앞에서 재기 어려워서 벌렸을 때만 봄', () => {
+  const cross = (open, shut) => (k) => {
+    const f = frontMan({ armL: mix(80, 12, k), armR: mix(80, 12, k), elbow: 0 });
+    f.world = f.lm.map((p) => ({ x: p.x, y: p.y, z: 0 }));
+    for (const s of ['L', 'R']) { // 3D 좌표에서 팔꿈치를 굽힌 만큼 앞뒤로 꺾음
+      const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => f.world[J[n + s]]);
+      const bend = ((180 - mix(open, shut, k)) * Math.PI) / 180;
+      const L = Math.hypot(c.x - b.x, c.y - b.y);
+      const u = [(b.x - a.x) / 0.15, (b.y - a.y) / 0.15];
+      Object.assign(c, { x: b.x + u[0] * L * Math.cos(bend), y: b.y + u[1] * L * Math.cos(bend), z: L * Math.sin(bend) });
+    }
+    return f;
+  };
+  const ok = analyzeForm('cable-crossover', clip(cross(158, 112), { reps: 3 }));
+  assert.equal(ok.total, 3);
+  assert.deepEqual(ids(ok), []);
+  assert.ok(ids(analyzeForm('cable-crossover', clip(cross(100, 100), { reps: 3 }))).includes('flyBend'));
+});
+test('슈러그: 귀 위치가 같이 따라 올라가도 어깨가 오르내리면 셈', () => {
+  const up = (k) => { const f = frontMan({ armL: 6, armR: 6, elbow: 4, noise: 0.0015 }); for (const n of ['shoulder', 'elbow', 'wrist']) for (const s of ['L', 'R']) f.lm[J[n + s]].y -= 0.016 * k; for (const s of ['L', 'R']) f.lm[J[`ear${s}`]].y -= 0.012 * k; return f; };
+  assert.equal(analyzeForm('shrug', clip(up, { reps: 5 })).total, 5);
+  assert.equal(analyzeForm('shrug', clip(() => up(0), { reps: 5 })).total, 0, '가만히 서 있으면 세지 않음');
+});

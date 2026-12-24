@@ -3,6 +3,7 @@
 // 루틴에 적힌 횟수('최대', '좌우 10', '30초' 등)는 그대로 두고 세트 수와 무게만 추천함
 import { EX_BY_ID } from './exercises.js';
 import { currentWeight, profileReady, exerciseHistory } from '../analysis.js';
+import { addDays, today } from '../store.js';
 
 const BIG = new Set(('back-squat deadlift romanian-deadlift bench-press incline-db-press db-shoulder-press barbell-row pull-up lat-pulldown dips leg-press db-lunge barbell-ohp '
   + 'close-grip-bench db-bench push-up one-arm-row seated-row bulgarian-split-squat goblet-squat hip-thrust zercher-squat db-snatch turkish-getup towel-pullup db-thruster').split(' '));
@@ -64,6 +65,12 @@ function fromHistory(last, reps, sets, step, unit) {
   return { weight: w, note: hi ? `지난번 무게로 ${hi}${unit === '시간' ? '초' : '회'}까지 늘려요` : '지난번 무게 그대로' };
 }
 
+// 최근 자세 체크에서 많이 틀렸으면 그 이유 (이때는 횟수를 채웠어도 무게를 올리지 않음)
+export function formHold(state, exId) {
+  const last = state.forms.filter((f) => f.exId === exId && f.total && f.date >= addDays(today(), -21)).sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at).pop();
+  return last && last.good / last.total < 0.6 ? last.issues[0]?.name || '고칠 점' : null;
+}
+
 export function recommend(state, exId, reps) {
   const e = EX_BY_ID[exId];
   const w = currentWeight(state);
@@ -76,7 +83,12 @@ export function recommend(state, exId, reps) {
   const last = exerciseHistory(state, exId, 1)[0];
   const lastW = last ? Math.max(...last.sets.map((x) => Number(x.w) || 0)) : 0;
   const step = db && lastW < 10 ? 1 : db ? 2 : 2.5;
+  // 트레이너 제안으로 정한 무게는 다음 한 번만 씀
+  const plan = state.nextKg?.[exId];
+  if (plan && exerciseHistory(state, exId, Infinity).length <= plan.n) return Object.assign(rec, { weight: plan.kg, note: '트레이너와 정한 무게예요' });
   const past = last && fromHistory(last, rec.reps, rec.sets, step, sec ? '시간' : '횟수');
+  const hold = past?.weight > lastW && formHold(state, exId);
+  if (hold) return Object.assign(rec, { weight: lastW, note: `자세 체크에서 고칠 점(${hold})이 있어서 무게는 그대로 두고 자세부터 잡아요` });
   if (past) return Object.assign(rec, past);
 
   if (bar || db) {

@@ -21,7 +21,7 @@ import { Stage } from '../pose/stage.js';
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const SIDE_KO = { side: '옆에서', front: '앞에서', back: '뒤에서' };
 // 누워서 하는 운동은 폰을 가로로 눕혀야 몸이 크게 나옴
-const LYING = new Set(['bench-press', 'db-bench', 'close-grip-bench', 'push-up', 'plank', 'hip-thrust', 'skull-crusher', 'leg-curl', 'back-extension', 'neck-flexion', 'neck-extension', 'turkish-getup']);
+const LYING = new Set(['bench-press', 'db-bench', 'db-fly', 'close-grip-bench', 'push-up', 'plank', 'hip-thrust', 'skull-crusher', 'leg-curl', 'back-extension', 'neck-flexion', 'neck-extension', 'turkish-getup']);
 const LONGEST = 150; // 고른 영상에서 볼 길이(초)
 const SPEEDS = [0.25, 0.5, 1];
 const uniq = (a) => [...new Set(a)];
@@ -102,7 +102,7 @@ export function register(app) {
             ${spec?.none ? `<p class="hint">${esc(spec.none)} 대신 뼈대를 그려서 느리게 돌려 볼 수 있어요.</p>` : ''}</section>
           <section class="card"><h2>폰 놓는 법</h2><ol class="howto">
             ${LYING.has(id) ? step('폰을 가로로 눕혀 세워 두세요.', '벤치나 가방에 기대면 돼요. 바닥에서 하면 바닥에 두세요.') : step('폰을 허리 높이에 세워 두세요.', '벤치나 덤벨 걸이에 기대고, 똑바로 세워 주세요.')}
-            ${step(side === 'side' ? '내 옆모습이 보이게 두세요.' : '내 앞모습이 보이게 두세요.', '2~3m 떨어져서 머리부터 발끝까지 다 나오게요.')}
+            ${spec?.turn && side === 'side' ? step('머리 쪽 대각선에 두세요.', '바로 옆에서 찍으면 원판이 손과 몸을 가려요. 2~3m 떨어져서 온몸이 다 나오게요.') : step(side === 'side' ? '내 옆모습이 보이게 두세요.' : '내 앞모습이 보이게 두세요.', '2~3m 떨어져서 머리부터 발끝까지 다 나오게요.')}
             ${step('화면에 나 혼자만 나오게 해 주세요.', '뒤에 다른 사람이 있으면 헷갈릴 수 있어요.')}</ol></section>
           ${views[side] ? `<section class="card"><h2>${SIDE_KO[side]} 찍으면 보는 것</h2><div class="chips">${views[side].map((n) => `<span class="chip static">${esc(n)}</span>`).join('')}</div></section>` : `<section class="card"><h2>이런 걸 확인해 보세요</h2><ol class="cues">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></section>`}
           ${past.length ? `<section class="card"><h2>지난 기록</h2>${past.length > 1 ? `<div class="fbars" aria-hidden="true">${past.map((r) => { const v = r.total ? r.good / r.total : 0; return `<div><i style="height:${Math.max(6, v * 100)}%"></i><small>${Math.round(v * 100)}</small></div>`; }).join('')}</div>` : ''}<div class="list">${[...past].reverse().map(pastItem).join('')}</div></section>` : ''}
@@ -114,6 +114,7 @@ export function register(app) {
   // 저장된 기록도 같은 모양으로 읽음
   const summary = () => (cur.res ? { ...cur.res, date: today() } : cur.rec);
   function note(r) {
+    if (!r.total && specOf(r.exId ?? cur.exId)?.turn) return ['횟수를 세지 못했어요', '원판이 손과 몸을 가렸을 수 있어요. 머리 쪽 대각선에서 온몸이 다 나오게 다시 찍어 보세요.'];
     if (!r.total) return ['횟수를 세지 못했어요', '온몸이 다 나왔는지, 고른 운동이 맞는지 확인해 주세요. 옷이 너무 헐렁하거나 어두워도 잘 안 돼요.'];
     if (!r.issues.length) return [scoreText(r), '이 자세 그대로 횟수나 무게를 조금씩 늘려 보세요.'];
     return [scoreText(r), `먼저 <b>${esc(r.issues[0].name)}</b>만 고쳐 보세요. 하나씩 고치는 게 가장 빨라요.`];
@@ -170,7 +171,7 @@ export function register(app) {
           ${free ? `<section class="card"><h2>이런 걸 확인해 보세요</h2><ol class="cues">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></section>` : ''}
           ${good.length && r.total ? `<section class="card"><h2>잘한 점</h2><div class="chips">${good.map((n) => `<span class="chip static ok">✓ ${esc(n)}</span>`).join('')}</div></section>` : ''}
           ${byEye ? `<section class="card"><h2>등은 직접 확인해 보세요</h2><p class="muted">이번 영상에서는 등이 말리는지 재지 못했어요. 가장 숙인 장면에서 등이 초록 점선처럼 곧은지 봐 주세요.</p><button class="btn ghost block" data-act="form-back">그 장면 보기</button></section>` : ''}
-          ${res?.X?.slant ? '<p class="hint">조금 비스듬히 찍혔어요. 폰을 정확히 옆에 두면 더 잘 맞아요.</p>' : ''}
+          ${res?.X?.slant && !res.spec.turn ? '<p class="hint">조금 비스듬히 찍혔어요. 폰을 정확히 옆에 두면 더 잘 맞아요.</p>' : ''}
           ${more.length && r.total ? `<p class="hint">${SIDE_KO[other]} 찍으면 ${more.map(esc).join(', ')}도 볼 수 있어요.</p>` : ''}
           ${!res ? '<p class="hint">영상은 저장하지 않아서 결과만 남아 있어요.</p>' : ''}
           <div class="row">${r.total || free ? `<button class="btn ghost grow" data-act="${again[0]}">${again[1]}</button>` : ''}${cur.blob && cur.source === 'live' ? '<button class="btn ghost grow" data-act="form-save">영상 저장</button>' : ''}</div>
@@ -181,6 +182,7 @@ export function register(app) {
   }
 
   // ---------- 화면 붙이기 ----------
+  const turnOf = (id, view) => ({ turn: view === 'side' ? specOf(id)?.turn || 0 : 0 });
   async function show3d(box, exId, view, opt = {}) {
     const demo = DEMOS[EX_BY_ID[exId].demo];
     if (!box || !demo) return null;
@@ -203,7 +205,7 @@ export function register(app) {
     const me = (guide = {});
     const box = document.getElementById('form-3d');
     if (!paired() || !cur?.res) return;
-    const g = await show3d(box, cur.exId, cur.res.view);
+    const g = await show3d(box, cur.exId, cur.res.view, turnOf(cur.exId, cur.res.view));
     if (!g || guide !== me) { g?.dispose(); return; }
     me.g = g;
     me.sync = makeSync(cur.res, g.scan());
@@ -230,7 +232,7 @@ export function register(app) {
     if (!id || !EX_BY_ID[id]) return;
     if (!onResult()) {
       const me = (guide = {});
-      const g = await show3d(document.getElementById('form-guide'), id, sideOf(id));
+      const g = await show3d(document.getElementById('form-guide'), id, sideOf(id), turnOf(id, sideOf(id)));
       if (!g || guide !== me) { g?.dispose(); return; }
       me.g = g;
       g.speed = 0.8;
