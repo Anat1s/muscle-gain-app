@@ -67,7 +67,12 @@ async function start(onProgress) {
     console.warn('GPU 자세 인식 불가', e);
     p = null;
   }
-  p ||= await make('CPU');
+  if (!p) {
+    try { p = await make('CPU'); p.image(document.createElement('canvas')); } catch (e) {
+      console.warn('CPU 자세 인식 불가', e);
+      throw new Error('이 폰에서는 영상 분석을 쓸 수 없어요. 크롬을 최신으로 올린 뒤 다시 해 보세요.');
+    }
+  }
   onProgress(1);
   pose = p;
   return p;
