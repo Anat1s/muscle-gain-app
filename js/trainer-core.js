@@ -9,7 +9,7 @@ import { EXERCISES, EX_BY_ID, MUSCLES } from './data/exercises.js';
 import { ROUTINE_CATS, routineMinutes } from './data/routines.js';
 import { recommend, recSets, gymDays } from './data/recommend.js';
 import { MEAL_SLOTS, slotMenus, bites } from './data/mealplan.js';
-import { routineForDay, workoutOn, nextRoutine, remaining, setsText, weightStep } from './workout.js';
+import { routineForDay, workoutOn, workDay, nextRoutine, remaining, setsText, weightStep } from './workout.js';
 import { fmt1, shortDate, DOW } from './ui.js';
 
 const kc = (n) => `${Math.round(n)}kcal`;
@@ -77,7 +77,7 @@ export function todayTip(state, now = new Date()) {
 }
 function moveLine(state) {
   const d = today();
-  const wo = workoutOn(state, d);
+  const wo = workoutOn(state, workDay(state));
   if (wo && didAny(wo)) return remaining(wo) ? '' : '오늘 운동을 마쳤어요. 지금 먹는 밥이 근육이 돼요.';
   const r = routineForDay(state, d);
   if (r) return `오늘은 ${r.name} 하는 날이에요.`;

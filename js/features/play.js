@@ -4,7 +4,7 @@ import { EX_BY_ID } from '../data/exercises.js';
 import { workoutSummary, targets, dayTotals } from '../analysis.js';
 import { recommend } from '../data/recommend.js';
 import { MUSCLE_KO } from '../demo/muscles.js';
-import { workoutOn, lastSets, setsText, setDefaults, completeSet, focusEntry, remaining, weightStep } from '../workout.js';
+import { workoutOn, workDay, lastSets, setsText, setDefaults, completeSet, focusEntry, remaining, weightStep } from '../workout.js';
 import { startRest, stopRest, addRest, restState, onRest, hideRestBar, keepAwake } from '../timer.js';
 import { clock } from '../rest-clock.js';
 import { esc, fmt1, fmtDate, I, exPic, header, toast, confirmBox } from '../ui.js';
@@ -14,7 +14,7 @@ export function register(app) {
   let draft = null; // 아직 완료하지 않은 세트에 적은 값 {key, w, r}
   let showDemo = true;
   let secTimer = 0;
-  const wo = () => workoutOn(load(), today());
+  const wo = () => workoutOn(load(), workDay(load()));
   const unitOf = (exId) => EX_BY_ID[exId]?.unit || 'reps';
   const setKey = (si) => `${ei}:${si}`;
   const curSet = (e) => e.sets.findIndex((s) => !s.done);
@@ -199,14 +199,14 @@ export function register(app) {
       .filter(({ e, rec }) => rec?.weight && e.sets.some((x) => x.done && Number(x.w) && Number(x.w) < rec.weight));
     const tg = targets(s);
     const leftP = tg ? Math.max(0, Math.round(tg.protein - dayTotals(s, w.date).p)) : 0;
-    const stat = (v, l) => `<div class="gstat"><b>${v}</b><span>${l}</span></div>`;
+    const stats = [[r.sets, '완료한 세트'], [r.volume >= 1000 ? `${(r.volume / 1000).toFixed(1)}t` : `${fmt1(r.volume)}kg`, '들어 올린 무게'], r.minutes && [`${r.minutes}분`, '운동 시간'], r.records.length && [r.records.length, '최고 기록']].filter(Boolean);
     const nameOf = (x) => esc(EX_BY_ID[x]?.name || x);
     const pic = (x) => (EX_BY_ID[x] ? exPic(x) : '');
     return `${header('운동 마무리', { back: '#/home' })}
       <main class="page wide2">
         <div class="col">
           <section class="card done-hero"><p class="done-mark">✓</p><h2>수고했어요!</h2><p class="muted">${esc(w.name)} · ${fmtDate(w.date)}</p>
-            <div class="gstats">${stat(r.sets, '완료한 세트')}${stat(r.volume >= 1000 ? `${(r.volume / 1000).toFixed(1)}t` : `${fmt1(r.volume)}kg`, '들어 올린 무게')}${r.minutes ? stat(`${r.minutes}분`, '운동 시간') : ''}${stat(r.records.length, '최고 기록')}</div>
+            <div class="gstats n${stats.length}">${stats.map(([v, l]) => `<div class="gstat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
             ${r.volumeDiff != null ? `<p class="hint lv-${r.volumeDiff >= 0 ? 'good' : 'info'}">지난번 같은 루틴(${fmtDate(r.last.date)})보다 총무게가 <b>${Math.abs(Math.round(r.volumeDiff))}% ${r.volumeDiff >= 0 ? '늘었어요' : '줄었어요'}</b>${r.volumeDiff < 0 ? '. 잠이나 식사가 부족했다면 자연스러운 일이에요' : ''}</p>` : ''}
           </section>
           ${r.records.length || r.firsts.length ? `<section class="card"><h2>기록</h2><div class="list">
@@ -215,7 +215,7 @@ export function register(app) {
         </div>
         <div class="col">
           ${up.length ? `<section class="card"><h2>다음에 올릴 운동</h2><div class="list">${up.map(({ e, rec }) => `<div class="item">${pic(e.exId)}<div class="grow"><b>${nameOf(e.exId)}</b><small>${esc(rec.note)}</small></div><b class="up">${fmt1(rec.weight)}kg</b></div>`).join('')}</div></section>` : ''}
-          <section class="card"><h2>오늘 쓴 근육</h2><p>${r.muscles.slice(0, 8).map((m) => `<span class="chip static">${MUSCLE_KO[m]}</span>`).join(' ')}</p>
+          <section class="card"><h2>오늘 쓴 근육</h2><div class="chips">${r.muscles.slice(0, 8).map((m) => `<span class="chip static">${MUSCLE_KO[m]}</span>`).join('')}</div>
             ${app.views.body ? `<${w.date === today() ? 'button data-act="body-today"' : 'a href="#/body/map"'} class="btn ghost block">근육 지도에서 보기</${w.date === today() ? 'button' : 'a'}>` : ''}</section>
           ${tg && w.date === today() ? `<section class="card"><h2>이제 먹을 차례</h2><p class="muted">${leftP > 0 ? `오늘 단백질이 <b>${leftP}g</b> 남았어요. 우유 한 컵에 8g, 달걀 하나에 6g쯤 돼요.` : '오늘 단백질 목표를 채웠어요. 잘 자는 것까지가 운동이에요.'}</p>
             <a class="btn ghost block" href="#/diet">식단 기록하기</a></section>` : ''}

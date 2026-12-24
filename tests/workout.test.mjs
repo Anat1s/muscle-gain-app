@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RestClock, clock } from '../js/rest-clock.js';
-import { completeSet, setDefaults, nextRoutine, weightStep, focusEntry, remaining } from '../js/workout.js';
+import { completeSet, setDefaults, nextRoutine, weightStep, focusEntry, remaining, workDay } from '../js/workout.js';
 import { today, addDays } from '../js/store.js';
 import { sample, set, workout } from './helpers.mjs';
 
@@ -104,4 +104,22 @@ test('쉬는 날에는 오래 안 한 루틴을 다음 차례로', () => {
   assert.equal(nextRoutine(s).id, 'a');
   s.routines.forEach((r) => { r.days = []; });
   assert.equal(nextRoutine(s), null);
+});
+
+// ---------- 밤 12시를 넘긴 운동 ----------
+const at = (d, h, m = 0) => new Date(2026, 4, d, h, m).getTime();
+const late = (extra) => sample({ workouts: [workout('a', '2026-05-10', [{ exId: 'db-curl', sets: [set(8, 10), set('', '', false)] }], extra)] });
+test('밤 12시를 넘겨도 하던 운동을 이어서 기록한다', () => {
+  const s = late({ startedAt: at(10, 23, 30) });
+  assert.equal(workDay(s, at(10, 23, 50)), '2026-05-10');
+  assert.equal(workDay(s, at(11, 0, 20)), '2026-05-10', '20분이 지난 다음 날');
+  assert.equal(workDay(s, at(11, 9)), '2026-05-11', '다음 날 아침은 새 날');
+});
+test('끝낸 운동이나 새로 시작한 날은 오늘로 본다', () => {
+  assert.equal(workDay(late({ startedAt: at(10, 23, 30), endedAt: at(11, 0, 10) }), at(11, 0, 20)), '2026-05-11');
+  assert.equal(workDay(late({}), at(11, 0, 20)), '2026-05-11', '시작 시각을 모르는 예전 기록');
+  const s = late({ startedAt: at(10, 23, 30) });
+  s.workouts.push(workout('b', '2026-05-11', []));
+  assert.equal(workDay(s, at(11, 0, 20)), '2026-05-11', '오늘 기록이 따로 있음');
+  assert.equal(workDay(sample({ workouts: [] }), at(11, 0, 20)), '2026-05-11');
 });

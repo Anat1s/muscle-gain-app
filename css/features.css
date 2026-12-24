@@ -28,7 +28,7 @@
 .play-top .link { justify-self: end; min-height: 40px; }
 .play-demo { position: relative; padding: 0 12px; }
 .play-demo .demo-box { height: 31vh; min-height: 210px; }
-.play-fold { position: absolute; right: 22px; top: 10px; z-index: 3; min-height: 32px; padding: 0 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(0,0,0,.45); font-size: 12.5px; cursor: pointer; }
+.play-fold { position: absolute; right: 62px; bottom: 12px; z-index: 3; min-height: 34px; padding: 0 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(0,0,0,.45); font-size: 12.5px; cursor: pointer; }
 .no-demo .play-fold { position: static; display: block; margin: 0 0 0 auto; background: none; }
 .play-main { padding: 10px 14px calc(24px + var(--safe-b)); }
 .play-steps { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px 8px; }
@@ -57,7 +57,7 @@
 .play-sets .add { color: var(--muted); border-style: dashed; border-color: var(--line); }
 .play-rest { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 12px; border-radius: 18px; background: linear-gradient(135deg, #2b1114, #1a1b20); border: 1px solid rgba(255,60,66,.3); }
 .play-rest small { display: block; margin-bottom: 8px; color: #e3c9cb; }
-.play-rest .btn { flex: 1; padding: 0 4px; background: rgba(255,255,255,.07); border-color: transparent; }
+.play-rest .btn { flex: 1 0 auto; padding: 0 8px; white-space: nowrap; background: rgba(255,255,255,.07); border-color: transparent; }
 .play-rest.ended { flex-direction: column; gap: 0; background: var(--red); animation: rest-pop .5s ease 3; }
 .play-rest.ended b { font-size: 22px; }
 .play-rest.ended small { margin: 0; color: #fff; }
@@ -76,6 +76,7 @@
 .done-hero { text-align: center; background: linear-gradient(160deg, #14301f, var(--card) 60%); }
 .done-hero h2 { font-size: 24px; margin: 6px 0 0; }
 .done-hero .gstats { text-align: left; }
+.gstats.n3 { grid-template-columns: repeat(3, 1fr); }
 .done-mark { display: inline-grid; place-items: center; width: 58px; height: 58px; margin: 4px 0 0; border-radius: 50%; background: var(--ok); color: #07130c; font-size: 30px; font-weight: 800; }
 .done-hero .gstat b { font: 700 24px var(--font-display); }
 .item .up { color: var(--ok); font: 700 17px var(--font-display); white-space: nowrap; }

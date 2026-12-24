@@ -18,9 +18,9 @@ import { lineChart, barChart } from './charts.js';
 import { DEMOS } from './demo/demos.js';
 import { saveClip, loadClip, removeClip, clearClips } from './videos.js';
 import { TARGETS, MUSCLE_KO } from './demo/muscles.js';
-import { esc, fmt1, DOW, fmtDate, shortDate, I, exPic, header, progress, toast, confirmBox, restText, copyText } from './ui.js';
+import { esc, fmt1, DOW, fmtDate, shortDate, I, exPic, foodName, header, progress, toast, confirmBox, restText, copyText } from './ui.js';
 import {
-  routineForDay, nextRoutine, workoutOn, lastSets, setsText, setsOf, shownRoutine, routineEntry, addedEntry, completeSet, remaining,
+  routineForDay, nextRoutine, workoutOn, workDay, lastSets, setsText, setsOf, shownRoutine, routineEntry, addedEntry, completeSet, remaining,
 } from './workout.js';
 import { askNotify } from './timer.js';
 import * as play from './features/play.js';
@@ -104,7 +104,7 @@ views.home = () => {
   const tg = targets(s);
   const tot = dayTotals(s, d);
   const r = routineForDay(s, d);
-  const wo = workoutOn(s, d);
+  const wo = workoutOn(s, workDay(s));
   const w = currentWeight(s);
   const done = wo ? wo.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0) : 0;
   const all = wo ? wo.entries.reduce((n, e) => n + e.sets.length, 0) : 0;
@@ -128,7 +128,7 @@ views.home = () => {
     ${fitCard(s)}
     <section class="card">
       <div class="card-h"><h2>체중</h2><a href="#/stats" class="link">분석 →</a></div>
-      <div class="row">
+      <div class="row wrap">
         <div class="stat"><b>${w ? fmt1(w) : '-'}</b><span>kg 현재</span></div>
         <div class="stat"><b>${s.profile.goalWeightKg ? fmt1(s.profile.goalWeightKg) : '-'}</b><span>kg 목표</span></div>
         <form class="inline-form" data-form="weight">
@@ -275,13 +275,14 @@ function exBody(e) {
 }
 
 // 오늘 운동 기록
-let woDate = null;
+let woDate = null; // 날짜를 넘겨 보는 중이면 그 날
+const woDay = () => woDate || workDay(load());
 views.workout = () => {
   const s = load();
-  const d = woDate || today();
+  const d = woDay();
   const wo = workoutOn(s, d);
   const r = routineForDay(s, d);
-  const nav = `<div class="datenav"><button class="icon-btn" data-act="wo-day" data-n="-1">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="wo-day" data-n="1" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>`;
+  const nav = `<div class="datenav"><button class="icon-btn" data-act="wo-day" data-n="-1" aria-label="이전 날">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="wo-day" data-n="1" aria-label="다음 날" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>`;
   if (!wo) {
     return `${header('운동 기록')}
     <main class="page tiles"><div class="full">${nav}</div>
@@ -294,7 +295,7 @@ views.workout = () => {
   return `${header('운동 기록', { right: `<button class="link danger" data-act="wo-delete">삭제</button>` })}
   <main class="page tiles"><div class="full">${nav}
     <p class="muted center">${esc(wo.name)} · ${doneSets}세트 완료</p>
-    ${d === today() && wo.entries.length ? `<div class="row"><a class="btn red grow" href="#/play">${I.play} 운동 중 화면</a>${doneSets ? '<button class="btn grow" data-act="play-finish">운동 끝내기</button>' : ''}</div>`
+    ${d === workDay(s) && wo.entries.length ? `<div class="row"><a class="btn red grow" href="#/play">${I.play} 운동 중 화면</a>${doneSets ? '<button class="btn grow" data-act="play-finish">운동 끝내기</button>' : ''}</div>`
     : doneSets ? `<a class="btn ghost block" href="#/done/${wo.id}">이 날 결과 보기</a>` : ''}</div>
     ${wo.entries.map((e, ei) => {
     const ex = EX_BY_ID[e.exId];
@@ -310,8 +311,8 @@ views.workout = () => {
           <div class="set-h"><span>세트</span><span>kg</span><span>${unit === 'sec' ? '초' : '회'}</span><span>완료</span></div>
           ${e.sets.map((st, si) => `<div class="set ${st.done ? 'done' : ''}">
             <span class="n">${si + 1}</span>
-            <input type="number" inputmode="decimal" step="0.5" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="w" value="${esc(st.w)}" placeholder="${esc(target?.weight ?? prev?.[si]?.w ?? prev?.[prev.length - 1]?.w ?? '')}">
-            <input type="number" inputmode="numeric" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="r" value="${esc(st.r)}" placeholder="${esc(prev?.[si]?.r ?? '')}">
+            <input type="number" inputmode="decimal" step="0.5" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="w" aria-label="${si + 1}세트 무게" value="${esc(st.w)}" placeholder="${esc(target?.weight ?? prev?.[si]?.w ?? prev?.[prev.length - 1]?.w ?? '')}">
+            <input type="number" inputmode="numeric" data-bind="set" data-ei="${ei}" data-si="${si}" data-f="r" aria-label="${si + 1}세트 ${unit === 'sec' ? '초' : '횟수'}" value="${esc(st.r)}" placeholder="${esc(prev?.[si]?.r ?? '')}">
             <button class="check" data-act="set-done" data-ei="${ei}" data-si="${si}" aria-label="세트 완료">✓</button>
           </div>`).join('')}
         </div>
@@ -465,7 +466,7 @@ views.diet = () => {
   return `${header('식단')}
   <main class="page wide2">
     <div class="col">
-    <div class="datenav"><button class="icon-btn" data-act="diet-day" data-n="-1">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="diet-day" data-n="1" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>
+    <div class="datenav"><button class="icon-btn" data-act="diet-day" data-n="-1" aria-label="이전 날">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="diet-day" data-n="1" aria-label="다음 날" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>
     <section class="card">
       ${progress('칼로리', tot.kcal, tg?.kcal, 'kcal')}
       ${progress('단백질', tot.p, tg?.protein, 'g')}
@@ -479,8 +480,8 @@ views.diet = () => {
     <section class="card">
       <h2>먹은 것</h2>
       ${meals.length ? `<div class="list">${meals.map((m) => `<div class="item">
-        <div><b>${esc(m.name)}</b><small>${m.qty !== 1 ? `×${m.qty} · ` : ''}${Math.round(m.kcal)}kcal · 단백질 ${fmt1(m.p)}g</small></div>
-        <button class="icon-btn small" data-act="meal-remove" data-id="${m.id}">${I.x}</button></div>`).join('')}</div>` : '<p class="muted">아직 기록이 없어요.</p>'}
+        <div><b>${esc(foodName(m.name))}</b><small>${m.qty !== 1 ? `×${m.qty} · ` : ''}${Math.round(m.kcal)}kcal · 단백질 ${fmt1(m.p)}g</small></div>
+        <button class="icon-btn small" data-act="meal-remove" data-id="${m.id}" aria-label="삭제">${I.x}</button></div>`).join('')}</div>` : '<p class="muted">아직 기록이 없어요.</p>'}
     </section>
     <section class="card">
       <div class="tabs">
@@ -797,7 +798,7 @@ subscribe(() => render({ keepScroll: true }));
 
 // ---------- 동작 ----------
 async function startWorkout(routineId) {
-  const d = woDate || today();
+  const d = woDay();
   const r = load().routines.find((x) => x.id === routineId);
   const cur = workoutOn(load(), d);
   if (cur && r && cur.routineId !== r.id && !(await confirmBox(`${d === today() ? '오늘' : fmtDate(d)} 이미 '${cur.name}' 기록이 있어요. 이 루틴의 운동을 거기에 더할까요?`))) return;
@@ -810,7 +811,7 @@ async function startWorkout(routineId) {
       wo.entries.push(...add.map(routineEntry));
     }
   }, { silent: true });
-  const next = r && d === today() ? '#/play' : '#/workout';
+  const next = r && d === workDay(load()) ? '#/play' : '#/workout';
   if (location.hash !== next) location.hash = next;
   else render();
 }
@@ -906,7 +907,7 @@ Object.assign(actions, {
   },
   'food-manual': () => { quickName = foodQ.trim(); dietTab = 'quick'; render({ keepScroll: true }); },
   'add-to-today': (el) => {
-    const d = today();
+    const d = workDay(load());
     update((s) => {
       let wo = workoutOn(s, d);
       if (!wo) { wo = { id: uid(), date: d, name: '자유 운동', routineId: null, entries: [] }; s.workouts.push(wo); }
@@ -923,31 +924,31 @@ Object.assign(actions, {
     update((s) => { delete s.clips[id]; });
   },
   'wo-day': (el) => {
-    const d = addDays(woDate || today(), Number(el.dataset.n));
+    const d = addDays(woDay(), Number(el.dataset.n));
     woDate = d > today() ? today() : d;
     render();
   },
   'wo-delete': async () => {
     if (!(await confirmBox('이 날의 운동 기록을 삭제할까요?'))) return;
-    const d = woDate || today();
+    const d = woDay();
     update((s) => { s.workouts = s.workouts.filter((w) => w.date !== d); });
   },
   'set-done': (el) => {
-    const d = woDate || today();
+    const d = woDay();
     const [ei, si] = [Number(el.dataset.ei), Number(el.dataset.si)];
     update((s) => completeSet(s, workoutOn(s, d), ei, si));
     const wo = workoutOn(load(), d);
-    if (d === today() && wo.entries[ei].sets[si].done && remaining(wo)) app.restAfter(wo, ei);
+    if (d === workDay(load()) && wo.entries[ei].sets[si].done && remaining(wo)) app.restAfter(wo, ei);
   },
   'set-add': (el) => update((s) => {
-    const e = workoutOn(s, woDate || today()).entries[el.dataset.ei];
+    const e = workoutOn(s, woDay()).entries[el.dataset.ei];
     const last = e.sets[e.sets.length - 1];
     e.sets.push({ w: last?.w ?? '', r: last?.r ?? '', done: false });
   }),
-  'set-remove': (el) => update((s) => { workoutOn(s, woDate || today()).entries[el.dataset.ei].sets.pop(); }),
+  'set-remove': (el) => update((s) => { workoutOn(s, woDay()).entries[el.dataset.ei].sets.pop(); }),
   'ex-remove': async (el) => {
     if (!(await confirmBox('이 운동을 오늘 기록에서 뺄까요?'))) return;
-    update((s) => { workoutOn(s, woDate || today()).entries.splice(el.dataset.ei, 1); });
+    update((s) => { workoutOn(s, woDay()).entries.splice(el.dataset.ei, 1); });
   },
   'routine-new': () => {
     const id = uid();
@@ -1142,7 +1143,7 @@ $app.addEventListener('input', (ev) => {
   } else if (b === 'set') {
     // 입력 중에는 화면을 다시 그리지 않고 저장만
     update((s) => {
-      workoutOn(s, woDate || today()).entries[el.dataset.ei].sets[el.dataset.si][el.dataset.f] = el.value;
+      workoutOn(s, woDay()).entries[el.dataset.ei].sets[el.dataset.si][el.dataset.f] = el.value;
     }, { silent: true });
   } else if (b === 'lib-q') {
     libFilter.q = el.value;
@@ -1179,7 +1180,7 @@ $app.addEventListener('change', async (ev) => {
   } else if (b === 'ex-add' && el.value) {
     const id = el.value;
     update((s) => {
-      const wo = workoutOn(s, woDate || today());
+      const wo = workoutOn(s, woDay());
       if (!wo.entries.some((e) => e.exId === id)) wo.entries.push(addedEntry(id));
     });
   } else if (b === 'ritem-add' && el.value) {

@@ -1,5 +1,5 @@
 // 운동 기록을 만들고 읽는 도구 (여러 화면에서 같이 씀)
-import { load, parseDate } from './store.js';
+import { load, parseDate, dateKey, addDays } from './store.js';
 import { profileReady } from './analysis.js';
 import { recommend, recSets } from './data/recommend.js';
 import { EX_BY_ID } from './data/exercises.js';
@@ -10,6 +10,13 @@ export function routineForDay(state, key) {
 }
 export function workoutOn(state, key) {
   return state.workouts.find((w) => w.date === key) || null;
+}
+// 지금 운동을 기록할 날. 밤 12시를 넘겨도 하던 운동(시작한 지 4시간 안, 아직 안 끝냄)을 이어서 씀
+export function workDay(state, now = Date.now()) {
+  const d = dateKey(new Date(now));
+  const y = addDays(d, -1);
+  const wo = workoutOn(state, y);
+  return wo?.startedAt && !wo.endedAt && now - wo.startedAt < 4 * 3600e3 && !workoutOn(state, d) ? y : d;
 }
 export function lastSets(state, exId, beforeDate) {
   const wo = state.workouts

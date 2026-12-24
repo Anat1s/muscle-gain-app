@@ -46,6 +46,7 @@
   .fphone.flat { width: 100%; }
   .hscroll { flex-wrap: wrap; }
   .demo-chip { flex: 1 1 108px; max-width: 170px; }
+  .demo-chip:nth-child(n + 7) { display: none; }
 
   .rest { left: auto; right: 18px; bottom: 18px; width: 390px; }
   .toast, .has-rest .toast { bottom: 30px; left: calc(50% + var(--rail) / 2); }
@@ -56,6 +57,7 @@
   .play-top { grid-column: 1 / -1; padding: calc(8px + var(--safe-t)) 18px 8px; }
   .play-demo { padding: 0 0 18px 18px; min-height: 0; }
   .play-demo .demo-wrap, .play-demo .demo-box { height: 100%; }
+  .play-fold { right: 52px; bottom: 30px; }
   .play-main { overflow-y: auto; padding: 0 18px 24px; }
   .play.no-demo { grid-template-columns: minmax(0, 720px); justify-content: center; }
   .no-demo .play-demo { padding: 0 18px 6px; }

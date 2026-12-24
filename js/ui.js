@@ -43,6 +43,9 @@ export function header(title, { back = null, right = '' } = {}) {
     <div class="top-right">${right}</div>
   </header>`;
 }
+// '쌀밥 (1공기 (210g))' 처럼 괄호가 겹치면 '쌀밥 1공기 (210g)' 로 보여 줌
+export const foodName = (name) => String(name ?? '').replace(/ \(([^()]*\([^()]*\)[^()]*)\)$/, ' $1');
+
 // 운동 그림: 3D 시연에서 뽑은 한 장면 (tools/thumbs.html 로 만듦)
 export const exPic = (id, lazy = false) => `<img class="ex-pic" src="./img/ex/${esc(id)}.webp" alt="" width="52" height="52"${lazy ? ' loading="lazy"' : ''}>`;
 

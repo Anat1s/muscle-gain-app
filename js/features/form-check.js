@@ -5,7 +5,7 @@ import { EXERCISES, EX_BY_ID, MUSCLES } from '../data/exercises.js';
 import { DEMOS } from '../demo/demos.js';
 import { esc, fmtDate, I, exPic, header, toast, busy, confirmBox } from '../ui.js';
 import { tone } from '../sound.js';
-import { workoutOn, routineForDay, completeSet, remaining } from '../workout.js';
+import { workoutOn, workDay, routineForDay, completeSet, remaining } from '../workout.js';
 import { analyzeForm, specOf } from '../pose/form.js';
 import { CHECKS } from '../pose/form-rules.js';
 import { drawBody } from '../pose/form-view.js';
@@ -61,7 +61,7 @@ export function register(app) {
   function groups(s) {
     const hit = (e) => (e.name + e.en).toLowerCase().includes(query.toLowerCase());
     if (query) return `<section class="card"><div class="list grid">${EXERCISES.filter(hit).map((e) => item(e, s)).join('') || '<p class="muted center">찾는 운동이 없어요</p>'}</div></section>`;
-    const now = uniq((workoutOn(s, today())?.entries || routineForDay(s, today())?.items || []).map((x) => x.exId)).map((id) => EX_BY_ID[id]).filter(Boolean);
+    const now = uniq((workoutOn(s, workDay(s))?.entries || routineForDay(s, today())?.items || []).map((x) => x.exId)).map((id) => EX_BY_ID[id]).filter(Boolean);
     const by = {};
     for (const e of EXERCISES) (by[e.muscles[0]] ||= []).push(e);
     const box = (title, l) => (l.length ? `<section class="card"><h2>${title}</h2><div class="list grid">${l.map((e) => item(e, s)).join('')}</div></section>` : '');
@@ -126,7 +126,7 @@ export function register(app) {
   }
   // 오늘 기록 중 이 운동에서 아직 안 한 세트
   function openSet() {
-    const wo = workoutOn(load(), today());
+    const wo = workoutOn(load(), workDay(load()));
     const ei = wo ? wo.entries.findIndex((e) => e.exId === cur.exId && e.sets.some((x) => !x.done)) : -1;
     return ei < 0 ? null : { wo, ei, si: wo.entries[ei].sets.findIndex((x) => !x.done) };
   }
@@ -144,7 +144,7 @@ export function register(app) {
     const other = res && res.view === 'side' ? 'front' : 'side';
     const more = res && !free ? uniq(res.missed.map((c) => CHECKS[c].name)).filter((n) => !res.checked.some((c) => CHECKS[c].name === n)) : [];
     const byEye = res && res.reps.length && res.view === 'side' && res.spec.checks.includes('round') && !res.checked.includes('round');
-    const wo = workoutOn(load(), today());
+    const wo = workoutOn(load(), workDay(load()));
     const logged = load().forms.find((f) => f.id === id)?.logged;
     const set = r.total && r.date === today() && !logged && openSet();
     const go = wo && remaining(wo) && (logged || app.from?.name === 'play'); // 운동하다가 온 경우 돌아가는 길
