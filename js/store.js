@@ -3,7 +3,7 @@
 import { DEFAULT_ROUTINES } from './data/routines.js';
 
 const KEY = 'gainlab.v1';
-const VERSION = 2; // 2: 부위별 루틴과 분류(cat) 추가
+const VERSION = 3; // 2: 부위별 루틴과 분류(cat) 추가, 3: 주 1~2회 루틴, 체형·자세 분석 기록, 트레이너 대화
 
 function fresh() {
   return {
@@ -13,24 +13,34 @@ function fresh() {
       activity: 1.55, surplus: 350, proteinPerKg: 2.0, goalWeightKg: null,
     },
     routines: structuredClone(DEFAULT_ROUTINES),
-    workouts: [], // {id, date, name, routineId, entries:[{exId, sets:[{w, r, done}]}]}
+    workouts: [], // {id, date, name, routineId, startedAt, endedAt, entries:[{exId, sets:[{w, r, done}]}]}
     meals: [], // {id, date, name, qty, kcal, p, c, f}
     foods: [], // 내 음식 {id, name, unit, kcal, p, c, f}
     weights: [], // {date, kg}
     videos: {}, // exId -> 유튜브·인스타 링크
     clips: {}, // exId -> {name, size, at} 폰에서 고른 영상 파일 (파일 자체는 videos.js)
     kcalOverride: null, // 분석 추천으로 조정한 목표 칼로리 (null이면 자동 계산)
+    scans: [], // 체형 분석 결과 숫자 (사진은 photos.js에 따로 저장)
+    forms: [], // 운동 자세 분석 결과 {id, date, exId, reps, score, issues}
+    chat: [], // 트레이너와 나눈 대화
+    prefs: { restAuto: true, restSound: true, restVibrate: true, restNotify: false },
   };
 }
 
 function migrate(data) {
   const base = fresh();
-  const d = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
+  const d = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) }, prefs: { ...base.prefs, ...(data.prefs || {}) } };
   if ((data.version || 1) < 2) {
     // 쓰던 루틴은 그대로 두고, 분류만 붙인 뒤 새 부위별 루틴을 더함
     const mine = (data.routines || []).map((r) => ({ ...r, cat: r.cat || DEFAULT_ROUTINES.find((x) => x.id === r.id)?.cat || 'full' }));
     const have = new Set([...mine.map((r) => r.id), 'r-a', 'r-b', 'r-c']); // 지운 예전 기본 루틴은 되살리지 않음
-    d.routines = [...mine, ...structuredClone(DEFAULT_ROUTINES).filter((r) => !have.has(r.id))];
+    d.routines = [...mine, ...structuredClone(DEFAULT_ROUTINES).filter((r) => !have.has(r.id)).map((r) => ({ ...r, days: [] }))];
+  }
+  if ((data.version || 1) < 3) {
+    // 새 루틴만 더하고, 정해 둔 요일은 건드리지 않음
+    const have = new Set(d.routines.map((r) => r.id));
+    const add = DEFAULT_ROUTINES.filter((r) => /^r-w\d/.test(r.id) && !have.has(r.id));
+    d.routines = [...d.routines, ...structuredClone(add).map((r) => ({ ...r, days: [] }))];
   }
   d.version = VERSION;
   return d;

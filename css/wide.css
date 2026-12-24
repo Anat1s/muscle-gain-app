@@ -1,0 +1,51 @@
+/* 폴드를 펼친 화면·태블릿: 메뉴는 왼쪽, 내용은 두 칸 */
+.col { display: contents; }
+
+@media (min-width: 800px) {
+  :root { --rail: 78px; }
+  .view { padding: 0 0 20px var(--rail); }
+  .has-rest .view { padding-bottom: 90px; }
+  .view.v-play { padding-left: 0; }
+  .tabbar {
+    top: 0; right: auto; width: var(--rail); grid-template-columns: 1fr; align-content: center; gap: 10px;
+    padding: calc(10px + var(--safe-t)) 6px calc(10px + var(--safe-b)); border-top: 0; border-right: 1px solid rgba(255,255,255,.06);
+  }
+  .tabbar a { padding: 9px 0; border-radius: 14px; font-size: 12px; }
+  .tabbar a.on { background: var(--card2); }
+
+  .page { max-width: 760px; padding: 14px 18px; }
+  .page.wide2, .page.tiles, .page.full-w { max-width: 1180px; }
+  .page.wide2, .page.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .page > .full { grid-column: 1 / -1; min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card.col { display: block; }
+  .col.stick { position: sticky; top: calc(66px + var(--safe-t)); gap: 0; }
+  .chips.scroll { flex-wrap: wrap; margin: 0; padding: 0; }
+  .list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 0 22px; }
+  .list.grid .item:last-child { border-bottom: 1px solid var(--line); }
+  .stick .demo-box { height: calc(100vh - 170px); height: calc(100dvh - 170px); max-height: 760px; }
+  .page.wide2 > .col:only-child { grid-column: 1 / -1; }
+  .hscroll { flex-wrap: wrap; }
+  .demo-chip { flex: 1 1 130px; }
+
+  .rest { left: auto; right: 18px; bottom: 18px; width: 390px; }
+  .toast, .has-rest .toast { bottom: 30px; left: calc(50% + var(--rail) / 2); }
+  .has-rest .toast { bottom: 96px; }
+
+  /* 운동 중: 왼쪽 3D 시연, 오른쪽 세트 기록 */
+  .play { display: grid; grid-template: auto 1fr / minmax(0, 1.05fr) minmax(0, 1fr); max-width: none; height: 100vh; height: 100dvh; min-height: 0; }
+  .play-top { grid-column: 1 / -1; padding: calc(8px + var(--safe-t)) 18px 8px; }
+  .play-demo { padding: 0 0 18px 18px; min-height: 0; }
+  .play-demo .demo-wrap, .play-demo .demo-box { height: 100%; }
+  .play-main { overflow-y: auto; padding: 0 18px 24px; }
+  .play.no-demo { grid-template-columns: minmax(0, 720px); justify-content: center; }
+  .no-demo .play-demo { padding: 0 18px 6px; }
+  .play.no-demo { grid-template-rows: auto auto 1fr; }
+}
+/* 낮은 가로 화면 (접은 폰을 눕혔을 때) */
+@media (min-width: 800px) and (max-height: 460px) {
+  .tabbar { gap: 0; }
+  .tabbar a { padding: 5px 0; }
+  .tabbar a span { display: none; }
+  .stick .demo-box { height: calc(100dvh - 80px); }
+}

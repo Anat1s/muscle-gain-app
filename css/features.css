@@ -1,0 +1,88 @@
+/* ---------- 쉬는 시간 막대 ---------- */
+.rest {
+  position: fixed; left: 10px; right: 10px; bottom: calc(66px + var(--safe-b)); z-index: 30; overflow: hidden;
+  display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 16px;
+  background: #22242b; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 8px 26px rgba(0,0,0,.5);
+}
+.rest > :not(.rest-fill) { position: relative; }
+.rest-fill { position: absolute; inset: 0 auto 0 0; background: rgba(227,38,46,.28); transition: width .3s linear; }
+.rest button { min-width: 46px; min-height: 40px; border: 0; border-radius: 11px; background: rgba(255,255,255,.08); font-size: 14px; font-weight: 600; cursor: pointer; }
+.rest .rest-mid { flex: 1; min-width: 0; background: none; text-align: center; line-height: 1.2; }
+.rest-mid b { display: block; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; }
+.rest-mid small { display: block; color: #c9cad1; font-size: 12px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest .rest-skip { padding: 0 10px; font-size: 13px; }
+.rest.ended { background: var(--red); animation: rest-pop .5s ease 3; }
+.rest.ended button:not(.rest-mid), .rest.ended .rest-fill { display: none; }
+.rest.ended small { color: #fff; }
+@keyframes rest-pop { 50% { transform: scale(1.03); } }
+.has-rest .view { padding-bottom: calc(146px + var(--safe-b)); }
+.has-rest .toast { bottom: calc(150px + var(--safe-b)); }
+
+/* ---------- 운동 중 화면 ---------- */
+.view.v-play { padding-bottom: 0; }
+.view.v-play ~ .tabbar { display: none; }
+.play { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; }
+.play-top { display: grid; grid-template-columns: 70px 1fr 70px; align-items: center; padding: calc(8px + var(--safe-t)) 12px 8px; }
+.play-top b { display: block; font-size: 15px; }
+.play-top small { color: var(--muted); font-size: 12.5px; }
+.play-top .link { justify-self: end; min-height: 40px; }
+.play-demo { position: relative; padding: 0 12px; }
+.play-demo .demo-box { height: 31vh; min-height: 210px; }
+.play-fold { position: absolute; right: 22px; top: 10px; z-index: 3; min-height: 32px; padding: 0 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(0,0,0,.45); font-size: 12.5px; cursor: pointer; }
+.no-demo .play-fold { position: static; display: block; margin: 0 0 0 auto; background: none; }
+.play-main { padding: 10px 14px calc(24px + var(--safe-b)); }
+.play-steps { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px 8px; }
+.play-steps::-webkit-scrollbar { display: none; }
+.play-steps button { flex: none; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
+.play-steps small { margin-left: 6px; font: 600 12px var(--font-display); }
+.play-steps .ok { color: var(--ok); border-color: rgba(79,209,139,.35); }
+.play-steps .on { background: var(--card2); color: var(--text); border-color: var(--red); }
+.play-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.play-title h2 { margin: 4px 0; font-size: 21px; word-break: keep-all; }
+.play-title .link { white-space: nowrap; }
+.play-set { background: var(--card); border: 1px solid rgba(255,255,255,.05); border-radius: 18px; padding: 14px; }
+.play-n { margin: 0 0 8px; text-align: center; color: var(--muted); }
+.play-n b { color: var(--text); font: 700 24px var(--font-display); }
+.stepper { display: grid; grid-template-columns: 60px 1fr 60px; gap: 8px; margin-bottom: 8px; }
+.stepper > button { height: 58px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); font-size: 26px; cursor: pointer; touch-action: manipulation; }
+.stepper > button:active { background: #2a2c33; }
+.stepper label { position: relative; }
+.stepper input { height: 58px; text-align: center; font: 700 28px var(--font-display); padding: 0 34px; -moz-appearance: textfield; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.stepper label span { position: absolute; right: 14px; top: 20px; color: var(--muted); font-size: 14px; pointer-events: none; }
+.btn.huge { min-height: 60px; font-size: 18px; border-radius: 16px; }
+.play-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.play-sets > * { padding: 8px 12px; border-radius: 10px; font-size: 13.5px; border: 1px solid var(--line); background: none; color: #6f7078; }
+.play-sets button { color: var(--ok); border-color: rgba(79,209,139,.35); cursor: pointer; }
+.play-sets .add { color: var(--muted); border-style: dashed; border-color: var(--line); }
+.play-rest { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 12px; border-radius: 18px; background: linear-gradient(135deg, #2b1114, #1a1b20); border: 1px solid rgba(255,60,66,.3); }
+.play-rest small { display: block; margin-bottom: 8px; color: #e3c9cb; }
+.play-rest .btn { flex: 1; padding: 0 4px; background: rgba(255,255,255,.07); border-color: transparent; }
+.play-rest.ended { flex-direction: column; gap: 0; background: var(--red); animation: rest-pop .5s ease 3; }
+.play-rest.ended b { font-size: 22px; }
+.play-rest.ended small { margin: 0; color: #fff; }
+.ring { position: relative; flex: none; width: 92px; height: 92px; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 9; }
+.ring circle + circle { stroke: var(--red2); stroke-linecap: round; transition: stroke-dasharray .3s linear; }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 23px var(--font-display); font-variant-numeric: tabular-nums; }
+.play-next { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.play-next small { color: var(--muted); }
+.play-next b { flex: 1; }
+.play-next svg { transform: scaleX(-1); color: var(--muted); }
+
+/* ---------- 마무리 ---------- */
+.done-hero { text-align: center; background: linear-gradient(160deg, #14301f, var(--card) 60%); }
+.done-hero h2 { font-size: 24px; margin: 6px 0 0; }
+.done-hero .gstats { text-align: left; }
+.done-mark { display: inline-grid; place-items: center; width: 58px; height: 58px; margin: 4px 0 0; border-radius: 50%; background: var(--ok); color: #07130c; font-size: 30px; font-weight: 800; }
+.done-hero .gstat b { font: 700 24px var(--font-display); }
+.item .up { color: var(--ok); font: 700 17px var(--font-display); white-space: nowrap; }
+
+/* 켜고 끄는 스위치 */
+.sw { flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; background: #35363d; transition: background .15s; }
+.sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw.on { background: var(--red); }
+.sw.on::after { transform: translateX(18px); }
+
+.new-ver { position: fixed; left: 50%; top: calc(10px + var(--safe-t)); transform: translateX(-50%); z-index: 70; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; color: #111; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 24px rgba(0,0,0,.5); cursor: pointer; }

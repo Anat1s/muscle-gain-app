@@ -6,83 +6,29 @@ import {
 import { EXERCISES, EX_BY_ID, MUSCLES } from './data/exercises.js';
 import { PRESET_FOODS, BASIC_FOODS, searchFoods } from './data/foods.js';
 import { mealPlan } from './data/mealplan.js';
-import { recommend, recSets, gymDays } from './data/recommend.js';
+import { recommend, gymDays } from './data/recommend.js';
 import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/routines.js';
 import { getKey, setKey, shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
 import {
   ACTIVITY, targets, dayTotals, analyze, weightSeries, recentIntake, weeklyVolume, muscleSets,
-  exerciseHistory, currentWeight, profileReady, e1rm, gainPlan, weeklyWeights,
+  exerciseHistory, currentWeight, profileReady, gainPlan, weeklyWeights, scheduledDays,
 } from './analysis.js';
 import { lineChart, barChart } from './charts.js';
 import { DEMOS } from './demo/demos.js';
 import { saveClip, loadClip, removeClip, clearClips } from './videos.js';
 import { TARGETS, MUSCLE_KO } from './demo/muscles.js';
+import { esc, fmt1, DOW, fmtDate, shortDate, I, header, progress, toast, confirmBox, restText, copyText } from './ui.js';
+import {
+  routineForDay, nextRoutine, workoutOn, lastSets, setsText, setsOf, shownRoutine, routineEntry, addedEntry, completeSet, remaining,
+} from './workout.js';
+import { askNotify } from './timer.js';
+import * as play from './features/play.js';
 
 const $app = document.getElementById('app');
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const fmt1 = (n) => (Math.round(n * 10) / 10).toString();
-const DOW = ['일', '월', '화', '수', '목', '금', '토'];
-const fmtDate = (key) => {
-  const d = parseDate(key);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
-};
-const shortDate = (key) => {
-  const d = parseDate(key);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-};
+// 화면 하나는 views(그리기)·mounts(그린 뒤)·keeps(일부만 갱신)·leaves(떠날 때)로 이뤄짐. 새 화면은 features/ 에서 등록
+const views = {};
+const app = { views, mounts: {}, keeps: {}, leaves: {}, actions: {}, forms: {}, inputs: {}, changes: {}, resets: [] };
 
-// ---------- 아이콘 ----------
-const I = {
-  home: '<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>',
-  lib: '<svg viewBox="0 0 24 24"><path d="M3 10h2V7h2v10H5v-3H3zM17 7h2v3h2v4h-2v3h-2zM8 11h8v2H8z"/></svg>',
-  log: '<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  food: '<svg viewBox="0 0 24 24"><path d="M7 2v9a2 2 0 0 1-2 2v9h2v-9a2 2 0 0 1-2-2V2M7 2v6M10 2v6a3 3 0 0 1-3 3M17 2c-2 0-3 3-3 6s1 5 3 5v9h2V2z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-  stats: '<svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/></svg>',
-  gear: '<svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.6-1.9-.3a7 7 0 0 1-.6 1.5l1.1 1.6-1.8 1.8-1.6-1.1a7 7 0 0 1-1.5.6l-.3 1.9h-2.5l-.3-1.9a7 7 0 0 1-1.5-.6l-1.6 1.1-1.8-1.8 1.1-1.6a7 7 0 0 1-.6-1.5l-1.9-.3v-2.5l1.9-.3a7 7 0 0 1 .6-1.5L5.4 7.4l1.8-1.8 1.6 1.1a7 7 0 0 1 1.5-.6l.3-1.9h2.5l.3 1.9a7 7 0 0 1 1.5.6l1.6-1.1 1.8 1.8-1.1 1.6a7 7 0 0 1 .6 1.5l1.9.3z"/></svg>',
-  back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-  cam: '<svg viewBox="0 0 24 24"><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
-  cube: '<svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>',
-};
-
-// ---------- 공용 UI ----------
-function header(title, { back = null, right = '' } = {}) {
-  return `<header class="top">
-    ${back ? `<a class="icon-btn" href="${back}" aria-label="뒤로">${I.back}</a>` : '<span class="brand">GAIN<b>LAB</b></span>'}
-    <h1>${esc(title)}</h1>
-    <div class="top-right">${right}</div>
-  </header>`;
-}
-function progress(label, value, target, unit) {
-  const pct = target ? Math.min(100, (value / target) * 100) : 0;
-  return `<div class="prog">
-    <div class="prog-row"><span>${label}</span><span><b>${Math.round(value)}</b> / ${target ? Math.round(target) : '-'} ${unit}</span></div>
-    <div class="prog-bar"><i style="width:${pct}%"></i></div>
-  </div>`;
-}
-function toast(msg) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.classList.add('show'), 10);
-  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
-}
-function confirmBox(msg) {
-  return new Promise((resolve) => {
-    const d = document.createElement('div');
-    d.className = 'modal';
-    d.innerHTML = `<div class="modal-card"><p>${esc(msg)}</p><div class="row end"><button class="btn ghost" data-v="0">취소</button><button class="btn red" data-v="1">확인</button></div></div>`;
-    d.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-v]');
-      if (!b && e.target !== d) return;
-      d.remove();
-      resolve(b?.dataset.v === '1');
-    });
-    document.body.appendChild(d);
-  });
-}
 function youtubeId(url) {
   if (!url) return null;
   const m = String(url).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);
@@ -114,41 +60,6 @@ async function mountClip() {
     fail('저장한 영상을 읽지 못했어요.');
   }
 }
-function routineForDay(state, key) {
-  const dow = parseDate(key).getDay();
-  return state.routines.find((r) => r.days.includes(dow)) || null;
-}
-function workoutOn(state, key) {
-  return state.workouts.find((w) => w.date === key) || null;
-}
-function lastSets(state, exId, beforeDate) {
-  const wo = state.workouts
-    .filter((w) => w.date < beforeDate && w.entries.some((e) => e.exId === exId && e.sets.some((s) => s.done)))
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (!wo) return null;
-  return wo.entries.find((e) => e.exId === exId).sets.filter((s) => s.done);
-}
-function setsText(sets, unit) {
-  return sets.map((s) => (unit === 'sec' ? `${s.w ? s.w + 'kg×' : ''}${s.r}초` : `${s.w || 0}×${s.r}`)).join(', ');
-}
-function newEntry(exId, n = 3) {
-  return { exId, sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) };
-}
-// 자동 추천(기본 켜짐): 프로필이 있으면 세트 수를 추천값으로. 직접 고친 세트 수는 그대로 둠
-const autoOn = (s) => s.profile.autoSets !== false && !!profileReady(s.profile);
-const setsOf = (s, it) => (autoOn(s) && !it.custom ? recSets(s, it.exId) : it.sets);
-const shownRoutine = (s, r) => ({ ...r, items: r.items.map((it) => ({ ...it, sets: setsOf(s, it) })) });
-function routineEntry(i) {
-  const s = load();
-  const sets = setsOf(s, i);
-  const weight = autoOn(s) ? recommend(s, i.exId, i.reps)?.weight ?? null : null;
-  return { ...newEntry(i.exId, Number(sets) || 3), target: { sets, reps: i.reps, rest: i.rest || null, weight } };
-}
-function addedEntry(exId) {
-  const s = load();
-  const r = autoOn(s) ? recommend(s, exId) : null;
-  return r ? { ...newEntry(exId, r.sets), target: { sets: r.sets, reps: r.reps, rest: r.rest, weight: r.weight } } : newEntry(exId);
-}
 function recCard(exId) {
   const s = load();
   const r = recommend(s, exId);
@@ -160,21 +71,21 @@ function recCard(exId) {
       <p class="muted small">쉬는 시간 ${restText(r.rest)} · 체중 ${fmt1(currentWeight(s))}kg${s.profile.goalWeightKg > currentWeight(s) ? ` → 목표 ${fmt1(s.profile.goalWeightKg)}kg (근육 키우기 횟수)` : ''} · 주 ${gymDays(s)}회 기준 (<a class="link" href="#/stats">분석</a>에서 수정)</p>
     </section>`;
 }
-const restText = (sec) => (sec >= 60 ? `${Math.floor(sec / 60)}분${sec % 60 ? ` ${sec % 60}초` : ''}` : `${sec}초`);
 
 // 부위 분류로 고르는 루틴 목록 (루틴 화면과 기록 화면에서 같이 씀)
 let routineCat = 'all';
 function routineList(s, todayId = null) {
   const list = s.routines.filter((r) => routineCat === 'all' || r.cat === routineCat);
-  const groups = Object.entries(ROUTINE_CATS).map(([k, label]) => [label, list.filter((r) => (ROUTINE_CATS[r.cat] ? r.cat : 'full') === k)]).filter(([, l]) => l.length);
-  return `<div class="chips scroll">${[['all', '전체'], ...Object.entries(ROUTINE_CATS)].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
+  // 일주일에 1~2번이면 전신 루틴을 맨 위로
+  const cats = Object.entries(ROUTINE_CATS).sort(([a], [b]) => (gymDays(s) <= 2 ? (b === 'full') - (a === 'full') : 0));
+  const groups = cats.map(([k, label]) => [label, list.filter((r) => (ROUTINE_CATS[r.cat] ? r.cat : 'full') === k)]).filter(([, l]) => l.length);
+  return `<div class="chips scroll full">${[['all', '전체'], ...Object.entries(ROUTINE_CATS)].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
     ${groups.map(([label, l]) => `<section class="card"><h2>${label}</h2><div class="list">${l.map((r) => `<a class="item" href="#/routine/${r.id}">
       <div><b>${esc(r.name)}</b><small>${r.items.length}개 운동 · ${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분${r.days.length ? ` · ${r.days.map((n) => DOW[n]).join('·')}` : ''}</small></div>
       ${r.id === todayId ? '<span class="badge red">오늘</span>' : ''}</a>`).join('')}</div></section>`).join('') || '<p class="muted center">이 부위의 루틴이 없어요</p>'}`;
 }
 
 // ---------- 화면들 ----------
-const views = {};
 
 // 홈
 views.home = () => {
@@ -191,21 +102,20 @@ views.home = () => {
   const inToday = new Set(r?.items.map((i) => i.exId));
   const demos = EXERCISES.filter((e) => e.demo).sort((a, b) => inToday.has(b.id) - inToday.has(a.id)).slice(0, 12);
   const an = analyze(s);
+  const next = !wo && !r ? nextRoutine(s) : null;
   return `${header(fmtDate(d), { right: `<a class="icon-btn" href="#/settings" aria-label="설정">${I.gear}</a>` })}
-  <main class="page">
+  <main class="page wide2">
+    <div class="col">
     ${!profileReady(s.profile) ? `<a class="card cta" href="#/settings"><b>시작하기</b><span>나이·키·체중을 입력하면 증량 목표를 계산해요 →</span></a>` : ''}
     <section class="card">
-      <div class="card-h"><h2>오늘 식단</h2><a href="#/diet" class="link">기록 →</a></div>
-      ${progress('칼로리', tot.kcal, tg?.kcal, 'kcal')}
-      ${progress('단백질', tot.p, tg?.protein, 'g')}
-    </section>
-    <section class="card">
       <div class="card-h"><h2>오늘 운동</h2><a href="#/routines" class="link">루틴 관리</a></div>
-      ${wo ? `<p class="muted">${esc(wo.name)} · ${done}/${all}세트 완료</p><a class="btn red block" href="#/workout">이어서 기록하기</a>`
+      ${wo ? `<p class="muted">${esc(wo.name)} · ${done}/${all}세트 완료</p>${done < all || !all ? `<a class="btn red block" href="${wo.entries.length ? '#/play' : '#/workout'}">이어서 운동하기</a>` : `<a class="btn ghost block" href="#/done/${wo.id}">오늘 결과 보기</a>`}`
     : r ? `<p class="big">${esc(r.name)}</p><p class="muted">${r.items.map((i) => esc(EX_BY_ID[i.exId]?.name)).join(' · ')}</p>
           <button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button>`
-      : `<p class="muted">오늘은 쉬는 날이에요. 회복도 증량의 일부예요.</p><a class="btn ghost block" href="#/workout">그래도 운동 기록하기</a>`}
+      : `<p class="muted">오늘은 쉬는 날이에요. 회복도 증량의 일부예요.</p>
+          ${next ? `<button class="btn ghost block" data-act="start-routine" data-id="${next.id}">오늘 갈 수 있어요 · ${esc(next.name)} 시작</button>` : '<a class="btn ghost block" href="#/workout">그래도 운동 기록하기</a>'}`}
     </section>
+    ${fitCard(s)}
     <section class="card">
       <div class="card-h"><h2>체중</h2><a href="#/stats" class="link">분석 →</a></div>
       <div class="row">
@@ -218,14 +128,31 @@ views.home = () => {
       </div>
       ${an.level !== 'setup' ? `<p class="hint lv-${an.level}"><b>${esc(an.title)}</b> ${esc(an.text)}</p>` : ''}
     </section>
+    </div>
+    <div class="col">
+    <section class="card">
+      <div class="card-h"><h2>오늘 식단</h2><a href="#/diet" class="link">기록 →</a></div>
+      ${progress('칼로리', tot.kcal, tg?.kcal, 'kcal')}
+      ${progress('단백질', tot.p, tg?.protein, 'g')}
+    </section>
     <section>
       <div class="card-h pad"><h2>3D 동작 시연</h2><a href="#/library" class="link">전체 운동 →</a></div>
       <div class="hscroll">
         ${demos.map((e) => `<a class="demo-chip" href="#/ex/${e.id}"><span class="ic">${I.cube}</span><b>${esc(e.name)}</b><small>${e.cat === 'grapple' ? '그래플러' : '헬스'}</small></a>`).join('')}
       </div>
     </section>
+    </div>
   </main>`;
 };
+// 정해 둔 요일이 실제로 가는 횟수보다 많으면 한 번에 맞춰 줌
+function fitCard(s) {
+  const n = gymDays(s);
+  const now = scheduledDays(s).length;
+  const plan = WEEK_PLANS.find((p) => p.per === n);
+  if (!plan || now <= n || !Object.keys(plan.days).every((id) => s.routines.some((r) => r.id === id))) return '';
+  return `<section class="card"><h2>루틴이 주 ${now}회로 잡혀 있어요</h2><p class="muted">${s.profile.gymDays ? `주 ${n}회 간다고 하셨으니` : `일주일에 ${n}번쯤 간다면`}, 갈 때마다 전신을 채우는 루틴이 더 잘 맞아요. (${plan.text})</p>
+      <button class="btn block" data-act="week-plan" data-id="${plan.id}">주 ${n}회로 맞추기</button></section>`;
+}
 
 // 운동 라이브러리
 let libFilter = { cat: 'all', muscle: 'all', q: '' };
@@ -243,12 +170,12 @@ views.library = () => {
   const s = load();
   const chip = (k, v, label) => `<button class="chip ${libFilter[k] === v ? 'on' : ''}" data-act="filter" data-k="${k}" data-v="${v}">${label}</button>`;
   return `${header('운동')}
-  <main class="page">
+  <main class="page full-w">
     <a class="card cta" href="#/routines"><b>부위별 루틴</b><span>어깨 · 팔 · 가슴 · 등 · 하체 · 전신 →</span></a>
     <input class="search" data-bind="lib-q" placeholder="운동 검색" value="${esc(libFilter.q)}">
     <div class="chips">${chip('cat', 'all', '전체')}${chip('cat', 'gym', '헬스')}${chip('cat', 'grapple', '레슬링·주짓수')}</div>
     <div class="chips scroll">${chip('muscle', 'all', '모든 부위')}${Object.entries(MUSCLES).map(([k, v]) => chip('muscle', k, v)).join('')}</div>
-    <div class="list" id="lib-list">${libItems(s)}</div>
+    <div class="list grid" id="lib-list">${libItems(s)}</div>
   </main>`;
 };
 
@@ -264,11 +191,25 @@ views.ex = (id) => {
   const e = EX_BY_ID[id];
   if (!e) return `${header('운동', { back: '#/library' })}<main class="page"><p>운동을 찾을 수 없어요.</p></main>`;
   return `${header(e.name, { back: '#/library' })}
-  <main class="page">
-    ${e.demo ? `<div class="demo-wrap"><div id="demo" class="demo-box"></div><button class="demo-toggle" data-act="demo-toggle" aria-label="재생/정지">Ⅱ</button><div class="demo-speed" role="group" aria-label="재생 속도">${DEMO_SPEEDS.map((v) => `<button class="${v === demoSpeed ? 'on' : ''}" data-act="demo-speed" data-v="${v}" aria-pressed="${v === demoSpeed}">${v}x</button>`).join('')}</div></div>${targetLegend(e.demo)}` : ''}
-    <div id="ex-body">${exBody(e)}</div>
+  <main class="page wide2">
+    ${e.demo ? `<div class="col stick">${demoBox('demo')}${targetLegend(e.demo)}</div>` : ''}
+    <div class="col" id="ex-body">${exBody(e)}</div>
   </main>`;
 };
+// 3D 시연 상자와 재생·속도 버튼
+function demoBox(id) {
+  return `<div class="demo-wrap"><div id="${id}" class="demo-box"></div><button class="demo-toggle" data-act="demo-toggle" aria-label="재생/정지">Ⅱ</button><div class="demo-speed" role="group" aria-label="재생 속도">${DEMO_SPEEDS.map((v) => `<button class="${v === demoSpeed ? 'on' : ''}" data-act="demo-speed" data-v="${v}" aria-pressed="${v === demoSpeed}">${v}x</button>`).join('')}</div></div>`;
+}
+app.demoBox = demoBox;
+// 시연 말고 아래 내용만 갱신해서 3D가 끊기지 않게 함
+app.keeps.ex = (id) => {
+  const el = document.getElementById('ex-body');
+  if (!el || !EX_BY_ID[id]) return false;
+  el.innerHTML = exBody(EX_BY_ID[id]);
+  mountClip();
+  return true;
+};
+app.mounts.ex = (id) => { mountDemo('demo', EX_BY_ID[id]?.demo); mountClip(); };
 // 마네킹에 칠한 초록색이 어느 근육인지 글로도 표시
 function targetLegend(demo) {
   const t = TARGETS[demo];
@@ -326,16 +267,18 @@ views.workout = () => {
   const nav = `<div class="datenav"><button class="icon-btn" data-act="wo-day" data-n="-1">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="wo-day" data-n="1" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>`;
   if (!wo) {
     return `${header('운동 기록')}
-    <main class="page">${nav}
-      ${r ? `<section class="card"><h2>오늘 루틴</h2><p class="big">${esc(r.name)}</p><p class="muted">${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분</p><button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button></section>` : ''}
-      <div class="card-h pad"><h2>루틴 고르기</h2><button class="link" data-act="start-empty">빈 운동으로 시작</button></div>
+    <main class="page tiles"><div class="full">${nav}</div>
+      ${r ? `<section class="card full"><h2>오늘 루틴</h2><p class="big">${esc(r.name)}</p><p class="muted">${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분</p><button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button></section>` : ''}
+      <div class="card-h pad full"><h2>루틴 고르기</h2><button class="link" data-act="start-empty">빈 운동으로 시작</button></div>
       ${routineList(s, r?.id)}
     </main>`;
   }
   const doneSets = wo.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
   return `${header('운동 기록', { right: `<button class="link danger" data-act="wo-delete">삭제</button>` })}
-  <main class="page">${nav}
+  <main class="page tiles"><div class="full">${nav}
     <p class="muted center">${esc(wo.name)} · ${doneSets}세트 완료</p>
+    ${d === today() && wo.entries.length ? `<div class="row"><a class="btn red grow" href="#/play">${I.play} 운동 중 화면</a>${doneSets ? '<button class="btn grow" data-act="play-finish">운동 끝내기</button>' : ''}</div>`
+    : doneSets ? `<a class="btn ghost block" href="#/done/${wo.id}">이 날 결과 보기</a>` : ''}</div>
     ${wo.entries.map((e, ei) => {
     const ex = EX_BY_ID[e.exId];
     const unit = ex?.unit || 'reps';
@@ -361,13 +304,13 @@ views.workout = () => {
         </div>
       </section>`;
   }).join('')}
-    <section class="card">
+    <section class="card full">
       <h2>운동 추가</h2>
       <select data-bind="ex-add"><option value="">운동 선택…</option>
         ${['gym', 'grapple'].map((c) => `<optgroup label="${c === 'gym' ? '헬스' : '레슬링·주짓수'}">${EXERCISES.filter((x) => x.cat === c).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}
       </select>
     </section>
-    <p class="hint">입력하면 자동 저장돼요. 빈 칸으로 완료를 누르면 회색 숫자(추천 무게·지난번 기록)가 채워져요.</p>
+    <p class="hint full">입력하면 자동 저장돼요. 빈 칸으로 완료를 누르면 추천 무게·지난번 기록이 채워지고 쉬는 시간이 시작돼요.</p>
   </main>`;
 };
 
@@ -375,13 +318,13 @@ views.workout = () => {
 views.routines = () => {
   const s = load();
   return `${header('루틴', { back: '#/home' })}
-  <main class="page">
+  <main class="page tiles">
     ${routineList(s, routineForDay(s, today())?.id)}
-    <button class="btn red block" data-act="routine-new">+ 새 루틴 만들기</button>
-    <section class="card">
+    <button class="btn red block full" data-act="routine-new">+ 새 루틴 만들기</button>
+    <section class="card full">
       <h2>요일 한 번에 정하기</h2>
       <div class="list">${WEEK_PLANS.map((p) => `<button class="item" data-act="week-plan" data-id="${p.id}"><div><b>${p.name}</b><small>${p.text}</small></div></button>`).join('')}</div>
-      <p class="hint">요일을 정해두면 홈 화면에 그날의 루틴이 떠요. 운동이 처음이면 같은 부위를 일주일에 두 번 하게 되는 '전신 위주'가 더 잘 맞아요.</p>
+      <p class="hint">요일을 정해두면 홈 화면에 그날의 루틴이 떠요. 일주일에 1~2번만 갈 수 있으면 갈 때마다 전신을 하는 게 부위별로 나누는 것보다 잘 맞아요.</p>
     </section>
   </main>`;
 };
@@ -390,7 +333,8 @@ views.routine = (id) => {
   const r = s.routines.find((x) => x.id === id);
   if (!r) return `${header('루틴', { back: '#/routines' })}<main class="page"><p>루틴이 없어요.</p></main>`;
   return `${header(r.name, { back: '#/routines', right: '<button class="link danger" data-act="routine-delete">삭제</button>' })}
-  <main class="page">
+  <main class="page wide2">
+    <div class="col">
     <section class="card">
       ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}
       <p class="muted small">${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분 (준비 운동 제외)</p>
@@ -403,7 +347,8 @@ views.routine = (id) => {
       <div class="field"><span>부위</span><div class="chips">${Object.entries(ROUTINE_CATS).map(([k, v]) => `<button class="chip ${(r.cat || 'full') === k ? 'on' : ''}" data-act="routine-set-cat" data-v="${k}">${v}</button>`).join('')}</div></div>
       <div class="field"><span>요일</span><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map((n) => `<button class="chip ${r.days.includes(n) ? 'on' : ''}" data-act="routine-day" data-n="${n}">${DOW[n]}</button>`).join('')}</div></div>
     </section>
-    <section class="card">
+    </div>
+    <section class="card col">
       <h2>운동</h2>
       ${r.items.map((it, i) => `<div class="r-item">
         <a class="r-name" href="#/ex/${it.exId}"><b>${esc(EX_BY_ID[it.exId]?.name)}</b>${it.rest ? `<small>쉬는 시간 ${restText(it.rest)}</small>` : ''}</a>
@@ -502,7 +447,8 @@ views.diet = () => {
   const tot = dayTotals(s, d);
   const meals = s.meals.filter((m) => m.date === d);
   return `${header('식단')}
-  <main class="page">
+  <main class="page wide2">
+    <div class="col">
     <div class="datenav"><button class="icon-btn" data-act="diet-day" data-n="-1">${I.back}</button><b>${fmtDate(d)}</b><button class="icon-btn flip" data-act="diet-day" data-n="1" ${d >= today() ? 'disabled' : ''}>${I.back}</button></div>
     <section class="card">
       ${progress('칼로리', tot.kcal, tg?.kcal, 'kcal')}
@@ -512,6 +458,8 @@ views.diet = () => {
     </section>
     <a class="btn red block photo-btn" href="#/photo">${I.cam} 사진으로 칼로리 계산</a>
     ${planCard(tg, d)}
+    </div>
+    <div class="col">
     <section class="card">
       <h2>먹은 것</h2>
       ${meals.length ? `<div class="list">${meals.map((m) => `<div class="item">
@@ -544,6 +492,7 @@ views.diet = () => {
       ${s.foods.length ? `<div class="list">${s.foods.map((f) => `<div class="item"><div><b>★ ${esc(f.name)}</b><small>${esc(f.unit)} · ${f.kcal}kcal · 단백질 ${f.p}g</small></div><button class="icon-btn small" data-act="food-remove" data-id="${f.id}">${I.x}</button></div>`).join('')}</div>` : ''}` : ''}
       <p class="hint">검색되는 음식 값은 대략값이에요. 포장지 영양성분표가 있으면 '내 음식'으로 등록하는 게 더 정확해요.</p>
     </section>
+    </div>
   </main>`;
 };
 
@@ -554,7 +503,8 @@ views.photo = () => {
   const { url, result, busy, error } = photo;
   const key = getKey();
   return `${header('사진으로 칼로리 계산', { back: '#/diet' })}
-  <main class="page">
+  <main class="page wide2">
+    <div class="col">
     ${url ? `<img class="photo" src="${url}" alt="고른 음식 사진">` : `<section class="card"><p class="muted">음식 전체가 나오게 위에서 비스듬히 찍어 주세요. 숟가락이나 손이 같이 나오면 양을 더 잘 맞혀요. 포장 음식은 영양성분표를 찍는 게 제일 정확해요.</p></section>`}
     <div class="row">
       <label class="btn ${url ? '' : 'red'} grow">${I.cam} ${url ? '다시 찍기' : '사진 찍기'}<input type="file" accept="image/*" capture="environment" data-bind="photo" hidden></label>
@@ -568,6 +518,8 @@ views.photo = () => {
         <p class="muted small">보낼 곳에서 Claude를 고르고, 받은 답을 복사해 아래에 붙여넣으면 돼요. 앱에서 바로 계산하려면 <a class="link" href="#/settings">설정에서 API 키</a>를 연결하세요.</p>`}
     </section>` : ''}
     ${error ? `<p class="hint lv-warn">${esc(error)}</p>` : ''}
+    </div>
+    <div class="col">
     ${result ? `<section class="card">
       <h2>계산 결과</h2>
       ${result.items.length ? `<div class="ph-list">${result.items.map((it, i) => `<div class="ph-item">
@@ -589,14 +541,12 @@ views.photo = () => {
       <textarea data-bind="photo-paste" rows="3" placeholder='{"items": …}'>${esc(photo.paste)}</textarea>
       <div class="row"><button class="btn grow" data-act="photo-paste">복사한 답 읽기</button><button class="btn ghost" data-act="photo-prompt">질문 복사</button></div>
     </section>` : ''}
+    </div>
   </main>`;
 };
 function setPhoto(patch) {
   Object.assign(photo, patch);
   if (route.name === 'photo') render({ keepScroll: true });
-}
-async function copyText(t) {
-  try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
 }
 function readReply(text) {
   try {
@@ -666,7 +616,8 @@ views.stats = () => {
   const ms = muscleSets(s);
   const wLabels = [0, 20, 40, 59].map((i) => ({ x: i / 59, text: shortDate(addDays(start, i)) }));
   return `${header('분석')}
-  <main class="page">
+  <main class="page wide2">
+    <div class="col">
     <section class="card verdict lv-${an.level}">
       <h2>${esc(an.title)}</h2>
       <p>${esc(an.text)}</p>
@@ -689,6 +640,8 @@ views.stats = () => {
       </form>
     </section>
     ${weightTable(s)}
+    </div>
+    <div class="col">
     <section class="card">
       <div class="card-h"><h2>칼로리 (최근 14일)</h2>${intake.logged ? `<span class="pill">평균 ${Math.round(intake.avgKcal)}</span>` : ''}</div>
       ${barChart({ bars: intake.days.map((d, i) => ({ label: i % 3 === 0 ? shortDate(d.date) : '', value: d.kcal, color: tg && d.kcal >= tg.kcal * 0.95 ? 'var(--red)' : 'rgba(255,60,66,.5)' })), target: tg?.kcal })}
@@ -711,6 +664,7 @@ views.stats = () => {
   }).join('')}</div>
       <p class="legend">근육 성장 기준: 부위별 주 10~20세트 (가운데 선 = 10세트). 보조로 쓰인 부위는 0.5세트로 계산해요.</p>
     </section>
+    </div>
   </main>`;
 };
 
@@ -719,8 +673,10 @@ views.settings = () => {
   const s = load();
   const p = s.profile;
   const tg = targets(s);
+  const pref = (k, name, text) => `<button class="item" data-act="pref" data-k="${k}" role="switch" aria-checked="${s.prefs[k] !== false}"><div><b>${name}</b><small>${text}</small></div><i class="sw ${s.prefs[k] !== false ? 'on' : ''}"></i></button>`;
   return `${header('설정', { back: '#/home' })}
-  <main class="page">
+  <main class="page wide2">
+    <div class="col">
     <form class="card stack" data-form="profile">
       <h2>프로필</h2>
       <div class="chips"><label class="chip radio"><input type="radio" name="sex" value="male" ${p.sex === 'male' ? 'checked' : ''}>남성</label><label class="chip radio"><input type="radio" name="sex" value="female" ${p.sex === 'female' ? 'checked' : ''}>여성</label></div>
@@ -738,6 +694,12 @@ views.settings = () => {
       <button class="btn red block">저장</button>
       ${tg ? `<p class="hint">유지 칼로리 약 <b>${tg.tdee}kcal</b> → 목표 <b>${tg.kcal}kcal</b>${s.kcalOverride ? ` (분석 추천으로 조정됨 · <button type="button" class="link" data-act="clear-override">자동 계산으로 되돌리기</button>)` : ''}<br>단백질 ${tg.protein}g · 탄수화물 ${tg.carbs}g · 지방 ${tg.fat}g</p>` : ''}
     </form>
+    </div>
+    <div class="col">
+    <section class="card">
+      <h2>쉬는 시간 타이머</h2>
+      <div class="list">${pref('restAuto', '자동 시작', '세트를 완료하면 바로 시작해요')}${pref('restVibrate', '진동', '쉬는 시간이 끝나면 진동으로 알려요')}${pref('restSound', '소리', '짧은 알림음을 내요')}${pref('restNotify', '다른 앱을 볼 때도 알림', '알림 허용이 필요해요. 폰 절전 상태에 따라 늦을 수 있어요')}</div>
+    </section>
     <form class="card stack" data-form="claude-key">
       <h2>사진 칼로리 계산 ${getKey() ? '<span class="badge red">연결됨</span>' : ''}</h2>
       <p class="muted">Claude API 키를 넣으면 앱에서 사진을 찍고 바로 계산돼요. 키가 없어도 Claude 앱으로 보내는 방법은 쓸 수 있어요.</p>
@@ -756,6 +718,7 @@ views.settings = () => {
       ${!isStorageOk() ? '<p class="hint lv-warn">이 브라우저에서는 저장이 안 되고 있어요. 시크릿 모드라면 일반 모드로 열어 주세요.</p>' : ''}
     </section>
     <p class="muted center small">GAIN LAB · 기록은 기기 안에만 저장돼요. 칼로리를 계산할 때만 그 사진과 설명이 Claude로 전송돼요.</p>
+    </div>
   </main>`;
 };
 
@@ -763,48 +726,50 @@ views.settings = () => {
 const TABS = [
   ['home', '홈', I.home], ['library', '운동', I.lib], ['workout', '기록', I.log], ['diet', '식단', I.food], ['stats', '분석', I.stats],
 ];
-const TAB_OF = { ex: 'library', routines: 'home', routine: 'home', settings: 'home', photo: 'diet' };
+const TAB_OF = { ex: 'library', routines: 'home', routine: 'home', settings: 'home', photo: 'diet', play: 'workout', done: 'workout', form: 'library', body: 'stats', trainer: 'home' };
 let route = { name: 'home', arg: null };
+let shown = null; // 지금 화면에 그려져 있는 route
 
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, '');
   const [name, arg] = h.split('/');
-  return { name: views[name] ? name : 'home', arg: arg ? decodeURIComponent(arg) : null };
+  return { name: Object.hasOwn(views, name) ? name : 'home', arg: arg ? decodeURIComponent(arg) : null };
 }
 
 function render({ keepScroll = false } = {}) {
   const y = window.scrollY;
-  const active = TAB_OF[route.name] || route.name;
-  // 운동 상세에서는 3D 시연을 유지하고 아래 내용만 갱신
-  if (route.name === 'ex' && player && document.getElementById('ex-body')) {
-    const e = EX_BY_ID[route.arg];
-    document.getElementById('ex-body').innerHTML = exBody(e);
-    mountClip();
-    return;
-  }
+  const same = shown?.name === route.name && shown.arg === route.arg;
+  if (same && keepScroll && app.keeps[route.name]?.(route.arg)) return;
+  if (shown) app.leaves[shown.name]?.(shown.arg, route);
   disposePlayer();
-  $app.innerHTML = `<div class="view">${views[route.name](route.arg)}</div>
+  shown = route;
+  const active = TAB_OF[route.name] || route.name;
+  $app.innerHTML = `<div class="view v-${route.name}">${views[route.name](route.arg)}</div>
     <nav class="tabbar">${TABS.map(([k, l, ic]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('')}</nav>`;
-  if (route.name === 'ex') { mountDemo(); mountClip(); }
+  app.mounts[route.name]?.(route.arg);
   if (keepScroll) window.scrollTo(0, y);
 }
+Object.defineProperty(app, 'route', { get: () => route });
+app.render = render;
 
-function mountDemo() {
-  const e = EX_BY_ID[route.arg];
-  const el = document.getElementById('demo');
-  if (!e?.demo || !el || !DEMOS[e.demo]) return;
+// 3D 시연 넣기. 화면이 바뀐 뒤에 늦게 도착하면 버림
+function mountDemo(id, demo) {
+  const el = document.getElementById(id);
+  if (!demo || !el || !DEMOS[demo]) return;
   import('./demo/engine.js').then(({ DemoPlayer }) => {
-    if (route.name !== 'ex' || route.arg !== e.id || !document.getElementById('demo')) return;
+    if (!el.isConnected) return;
     try {
-      player = new DemoPlayer(el, DEMOS[e.demo]);
+      disposePlayer();
+      player = new DemoPlayer(el, DEMOS[demo]);
       player.speed = demoSpeed;
       player.play();
     } catch (err) {
       el.innerHTML = '<p class="muted center pad">이 기기에서는 3D 시연을 표시할 수 없어요.</p>';
       console.error(err);
     }
-  });
+  }).catch(() => { if (el.isConnected) el.innerHTML = '<p class="muted center pad">3D 시연을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
 }
+app.mountDemo = mountDemo;
 
 window.addEventListener('hashchange', () => {
   route = parseRoute();
@@ -822,17 +787,19 @@ async function startWorkout(routineId) {
   update((s) => {
     const wo = workoutOn(s, d);
     if (!wo) {
-      s.workouts.push({ id: uid(), date: d, name: r ? r.name : '자유 운동', routineId: r?.id || null, entries: r ? r.items.map(routineEntry) : [] });
+      s.workouts.push({ id: uid(), date: d, name: r ? r.name : '자유 운동', routineId: r?.id || null, ...(d === today() ? { startedAt: Date.now() } : {}), entries: r ? r.items.map(routineEntry) : [] });
     } else if (r && wo.routineId !== r.id) {
       const add = r.items.filter((i) => !wo.entries.some((e) => e.exId === i.exId));
       wo.entries.push(...add.map(routineEntry));
     }
   }, { silent: true });
-  if (location.hash !== '#/workout') location.hash = '#/workout';
+  const next = r && d === today() ? '#/play' : '#/workout';
+  if (location.hash !== next) location.hash = next;
   else render();
 }
 
-const actions = {
+const { actions, forms, inputs, changes } = app;
+Object.assign(actions, {
   'start-routine': (el) => startWorkout(el.dataset.id),
   'start-empty': () => startWorkout(null),
   'routine-cat': (el) => { routineCat = el.dataset.v; render({ keepScroll: true }); },
@@ -950,19 +917,10 @@ const actions = {
   },
   'set-done': (el) => {
     const d = woDate || today();
-    update((s) => {
-      const wo = workoutOn(s, d);
-      const e = wo.entries[el.dataset.ei];
-      const st = e.sets[el.dataset.si];
-      if (!st.done) {
-        // 빈 칸이면 지난번 기록이나 이전 세트 값으로 채움
-        const prev = lastSets(s, e.exId, d);
-        const before = e.sets[el.dataset.si - 1];
-        if (st.w === '') st.w = before?.w || e.target?.weight || prev?.[el.dataset.si]?.w || prev?.[prev.length - 1]?.w || '';
-        if (st.r === '') st.r = before?.r || prev?.[el.dataset.si]?.r || '';
-      }
-      st.done = !st.done;
-    });
+    const [ei, si] = [Number(el.dataset.ei), Number(el.dataset.si)];
+    update((s) => completeSet(s, workoutOn(s, d), ei, si));
+    const wo = workoutOn(load(), d);
+    if (d === today() && wo.entries[ei].sets[si].done && remaining(wo)) app.restAfter(wo, ei);
   },
   'set-add': (el) => update((s) => {
     const e = workoutOn(s, woDate || today()).entries[el.dataset.ei];
@@ -1037,10 +995,16 @@ const actions = {
   reset: async () => {
     if (!(await confirmBox('모든 기록을 지울까요? 되돌릴 수 없어요. 먼저 백업하는 걸 추천해요.'))) return;
     resetAll();
-    await clearClips().catch(() => {});
+    await Promise.all([clearClips(), ...app.resets.map((fn) => fn())].map((x) => Promise.resolve(x).catch(() => {})));
     toast('모두 지웠어요');
   },
-};
+  pref: async (el) => {
+    const k = el.dataset.k;
+    const on = load().prefs[k] !== false && load().prefs[k] !== undefined ? !load().prefs[k] : true;
+    if (k === 'restNotify' && on && !(await askNotify())) return toast('알림이 막혀 있어요. 폰 설정에서 이 앱의 알림을 켜 주세요');
+    update((s) => { s.prefs[k] = on; });
+  },
+});
 
 $app.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
@@ -1049,7 +1013,7 @@ $app.addEventListener('click', (ev) => {
   actions[el.dataset.act]?.(el);
 });
 
-const forms = {
+Object.assign(forms, {
   weight: (f) => {
     const kg = parseFloat(f.kg.value);
     if (!(kg > 20 && kg < 300)) return toast('체중을 확인해 주세요');
@@ -1143,7 +1107,7 @@ const forms = {
     });
     toast('저장했어요');
   },
-};
+});
 
 $app.addEventListener('submit', (ev) => {
   const f = ev.target.closest('[data-form]');
@@ -1155,7 +1119,9 @@ $app.addEventListener('submit', (ev) => {
 $app.addEventListener('input', (ev) => {
   const el = ev.target;
   const b = el.dataset.bind;
-  if (b === 'set') {
+  if (inputs[b]) {
+    inputs[b](el);
+  } else if (b === 'set') {
     // 입력 중에는 화면을 다시 그리지 않고 저장만
     update((s) => {
       workoutOn(s, woDate || today()).entries[el.dataset.ei].sets[el.dataset.si][el.dataset.f] = el.value;
@@ -1190,7 +1156,9 @@ $app.addEventListener('input', (ev) => {
 $app.addEventListener('change', async (ev) => {
   const el = ev.target;
   const b = el.dataset.bind;
-  if (b === 'ex-add' && el.value) {
+  if (changes[b]) {
+    changes[b](el);
+  } else if (b === 'ex-add' && el.value) {
     const id = el.value;
     update((s) => {
       const wo = workoutOn(s, woDate || today());
@@ -1241,11 +1209,21 @@ $app.addEventListener('change', async (ev) => {
 });
 
 // ---------- 시작 ----------
+[play].forEach((f) => f.register(app));
 load();
 route = parseRoute();
 render();
 requestPersist();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const updating = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updating || document.querySelector('.new-ver')) return;
+    const b = document.createElement('button');
+    b.className = 'new-ver';
+    b.textContent = '새 버전이 준비됐어요 · 눌러서 새로고침';
+    b.addEventListener('click', () => location.reload());
+    document.body.appendChild(b);
+  });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

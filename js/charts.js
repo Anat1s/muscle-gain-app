@@ -27,7 +27,9 @@ export function lineChart({ series, labels = [], yFmt = (v) => v.toFixed(1), hei
     g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 3}" class="axis" text-anchor="end">${esc(yFmt(v))}</text>`;
   }
   if (band) g += `<rect x="${L}" width="${W - L - R}" y="${Y(band[1])}" height="${Math.max(1, Y(band[0]) - Y(band[1]))}" class="band"/>`;
-  labels.forEach((l) => { g += `<text x="${X(l.x)}" y="${H - 6}" class="axis" text-anchor="middle">${esc(l.text)}</text>`; });
+  // 양 끝 글자는 그래프 밖으로 잘리지 않게 안쪽으로 붙임
+  const anchor = (x) => (x > 0.97 ? 'end' : x < 0.03 ? 'start' : 'middle');
+  labels.forEach((l) => { g += `<text x="${X(l.x)}" y="${H - 6}" class="axis" text-anchor="${anchor(l.x)}">${esc(l.text)}</text>`; });
   for (const s of series) {
     if (!s.points.length) continue;
     const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');

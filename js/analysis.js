@@ -1,10 +1,11 @@
 // 증량 목표 계산과 진행 분석
 // 근거:
 // - 기초대사량: Mifflin-St Jeor 공식
-// - 린벌크 증가 속도: 주당 체중의 약 0.25~0.5% (초보자는 위쪽, 경력자는 아래쪽)
+// - 린벌크 증가 속도: 주당 체중의 약 0.25~0.75% (초보자·마른 사람은 위쪽, 경력자는 아래쪽)
 // - 단백질: 체중 1kg당 1.6~2.2g
 // - 근비대 세트 수: 부위별 주 10~20세트
 import { EX_BY_ID } from './data/exercises.js';
+import { TARGETS } from './demo/muscles.js';
 import { addDays, parseDate, today } from './store.js';
 
 export const ACTIVITY = [
@@ -13,7 +14,7 @@ export const ACTIVITY = [
   { v: 1.725, label: '많음 (운동 주 6~7회 또는 몸 쓰는 일)' },
 ];
 
-export const RATE_BAND = [0.0025, 0.005]; // 주당 체중 대비 증가율
+export const RATE_BAND = [0.0025, 0.0075]; // 주당 체중 대비 증가율 (이 범위가 '적정')
 
 export function currentWeight(state) {
   const w = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
@@ -128,7 +129,7 @@ export function analyze(state) {
     }
     return { ...base, level: 'up', delta: 150, title: '증가 속도가 느려요', text: `주당 ${r.toFixed(2)}kg (${pct}%)로 목표 범위(${lo.toFixed(2)}~${hi.toFixed(2)}kg)보다 느려요. 하루 150kcal를 더해 보세요.` };
   }
-  if (r > hi * 1.5) {
+  if (r > hi) {
     return { ...base, level: 'down', delta: -150, title: '너무 빨리 늘고 있어요', text: `주당 ${r.toFixed(2)}kg (${pct}%)예요. 이 속도면 지방이 많이 붙을 수 있어요. 하루 150kcal를 줄여 보세요.` };
   }
   return { ...base, level: 'good', title: '좋은 속도예요', text: `주당 ${r.toFixed(2)}kg (${pct}%)로 목표 범위 안이에요. 지금 식단과 운동을 그대로 유지하세요.` };
@@ -182,6 +183,59 @@ export function muscleSets(state) {
     }
   }
   return counts;
+}
+
+// 세부 근육별 세트 수 (3D 근육 지도용). 주로 쓰는 근육은 1세트, 돕는 근육은 0.5세트로 계산
+export function detailSets(state, from = weekStart(today()), to = today()) {
+  const counts = {};
+  for (const wo of state.workouts) if (wo.date >= from && wo.date <= to) addDetail(counts, wo);
+  return counts;
+}
+function addDetail(counts, wo) {
+  for (const e of wo.entries) {
+    const t = TARGETS[EX_BY_ID[e.exId]?.demo];
+    const done = e.sets.filter((s) => s.done).length;
+    if (!t || !done) continue;
+    t.main.forEach((m) => { counts[m] = (counts[m] || 0) + done; });
+    t.sub.forEach((m) => { counts[m] = (counts[m] || 0) + done * 0.5; });
+  }
+}
+
+// 요일이 정해진 날 (0=일). 주당 운동 횟수와 비교할 때 씀
+export const scheduledDays = (state) => [...new Set(state.routines.flatMap((r) => r.days))].sort();
+
+// 운동 마무리: 세트·무게 합계, 같은 루틴 지난번과 비교, 최고 기록
+export function workoutSummary(state, wo) {
+  const doneOf = (w, exId) => w.entries.filter((e) => !exId || e.exId === exId).flatMap((e) => e.sets.filter((s) => s.done).map((s) => ({ ...s, exId: e.exId })));
+  const isSec = (id) => EX_BY_ID[id]?.unit === 'sec';
+  const volumeOf = (w) => doneOf(w).reduce((t, s) => t + (isSec(s.exId) ? 0 : setVolume(s)), 0);
+  const past = state.workouts.filter((w) => w.id !== wo.id && w.date <= wo.date);
+  const last = wo.routineId
+    ? past.filter((w) => w.routineId === wo.routineId && doneOf(w).length).sort((a, b) => b.date.localeCompare(a.date))[0] || null : null;
+  const volume = volumeOf(wo);
+  const records = [];
+  const firsts = [];
+  for (const exId of new Set(wo.entries.map((e) => e.exId))) {
+    const now = doneOf(wo, exId);
+    if (!now.length) continue;
+    const old = past.flatMap((w) => doneOf(w, exId));
+    if (!old.length) { firsts.push(exId); continue; }
+    // 무게가 있으면 추정 최대 무게, 맨몸·버티기는 횟수·시간으로 비교
+    const weighted = !isSec(exId) && now.some((s) => Number(s.w));
+    const score = (s) => (weighted ? e1rm(s.w, s.r) : Number(s.r) || 0);
+    const best = now.reduce((a, b) => (score(b) > score(a) ? b : a));
+    if (score(best) > Math.max(...old.map(score)) + 1e-6) {
+      records.push({ exId, text: `${Number(best.w) ? `${best.w}kg × ` : ''}${best.r}${isSec(exId) ? '초' : '회'}` });
+    }
+  }
+  const counts = {};
+  addDetail(counts, wo);
+  return {
+    sets: doneOf(wo).length, volume, records, firsts, last,
+    volumeDiff: last && volumeOf(last) ? ((volume - volumeOf(last)) / volumeOf(last)) * 100 : null,
+    minutes: wo.startedAt && wo.endedAt > wo.startedAt ? Math.round((wo.endedAt - wo.startedAt) / 60000) : null,
+    muscles: Object.keys(counts).sort((a, b) => counts[b] - counts[a]), counts,
+  };
 }
 
 // Epley 공식으로 추정 1RM
@@ -262,7 +316,7 @@ export function weeklyWeights(state, count = 8) {
     if (!prev) return { ...r, diff: null, judge: null };
     const gap = Math.round((parseDate(r.week) - parseDate(prev.week)) / (7 * 86400000));
     const diff = (r.avg - prev.avg) / gap;
-    const judge = diff < prev.avg * RATE_BAND[0] ? 'slow' : diff > prev.avg * RATE_BAND[1] * 1.5 ? 'fast' : 'good';
+    const judge = diff < prev.avg * RATE_BAND[0] ? 'slow' : diff > prev.avg * RATE_BAND[1] ? 'fast' : 'good';
     return { ...r, diff, judge };
   }).slice(-count).reverse();
 }

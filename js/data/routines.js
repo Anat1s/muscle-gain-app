@@ -95,7 +95,31 @@ export const DEFAULT_ROUTINES = [
   },
   // ---------- 전신 ----------
   {
-    id: 'r-a', cat: 'full', name: '전신 A', days: [1, 4],
+    id: 'r-w2-a', cat: 'full', name: '주 2회 전신 1', days: [1],
+    note: '일주일에 두 번만 갈 때. 한 번에 큰 근육을 다 써요. 전신 2와 번갈아 하고, 사이에 이틀 이상 쉬어요.',
+    items: [
+      x('back-squat', 4, '6-10', 150), x('bench-press', 4, '6-10', 150), x('barbell-row', 4, '8-10', 120),
+      x('db-shoulder-press', 3, '8-12', 90), x('barbell-curl', 3, '10-12', 60), x('plank', 3, '30초', 45),
+    ],
+  },
+  {
+    id: 'r-w2-b', cat: 'full', name: '주 2회 전신 2', days: [4],
+    note: '뒷허벅지와 등 넓이 중심이에요. 한 번밖에 못 간 주는 다음 주에 여기부터 이어서 해요.',
+    items: [
+      x('romanian-deadlift', 4, '8-10', 150), x('incline-db-press', 4, '8-12', 120), x('lat-pulldown', 4, '8-12', 120),
+      x('db-lunge', 3, '각 10', 90), x('lateral-raise', 3, '12-15', 60), x('triceps-extension', 3, '10-12', 60),
+    ],
+  },
+  {
+    id: 'r-w1', cat: 'full', name: '주 1회 전신', days: [],
+    note: '일주일에 한 번뿐이라면 이걸로 충분히 채워요. 시간이 모자라면 뒤에서부터 빼세요.',
+    items: [
+      x('back-squat', 4, '6-10', 150), x('bench-press', 4, '6-10', 150), x('barbell-row', 4, '8-10', 120),
+      x('romanian-deadlift', 3, '8-10', 120), x('db-shoulder-press', 3, '8-12', 90), x('lat-pulldown', 3, '10-12', 90),
+    ],
+  },
+  {
+    id: 'r-a', cat: 'full', name: '전신 A', days: [],
     note: '스쿼트와 밀기·당기기를 한 번에. 전신 B와 번갈아 하는 기본 루틴이에요.',
     items: [
       x('back-squat', 4, '6-8', 150), x('bench-press', 4, '6-8', 150), x('barbell-row', 3, '8-10', 90),
@@ -103,7 +127,7 @@ export const DEFAULT_ROUTINES = [
     ],
   },
   {
-    id: 'r-b', cat: 'full', name: '전신 B', days: [2, 5],
+    id: 'r-b', cat: 'full', name: '전신 B', days: [],
     note: '뒷허벅지와 풀업 중심. 전신 A와 번갈아 해요.',
     items: [
       x('romanian-deadlift', 4, '8', 120), x('incline-db-press', 3, '8-10', 90), x('pull-up', 4, '최대', 120), x('db-lunge', 3, '각 10', 90),
@@ -119,7 +143,7 @@ export const DEFAULT_ROUTINES = [
     ],
   },
   {
-    id: 'r-c', cat: 'full', name: '그래플러 파워', days: [6],
+    id: 'r-c', cat: 'full', name: '그래플러 파워', days: [],
     note: '들어올리고 버티는 힘. 피곤하면 무게를 낮추고 자세를 지켜요.',
     items: [
       x('zercher-squat', 4, '6', 150), x('db-snatch', 4, '각 5', 120), x('turkish-getup', 3, '각 2', 90),
@@ -128,10 +152,12 @@ export const DEFAULT_ROUTINES = [
   },
 ];
 
-// 요일 한 번에 채우기 (0=일)
+// 요일 한 번에 채우기 (0=일). per: 일주일에 몇 번 가는 계획인지
 export const WEEK_PLANS = [
-  { id: 'full', name: '전신 위주', text: '월·목 전신 A, 화·금 전신 B, 토 그래플러', days: { 'r-a': [1, 4], 'r-b': [2, 5], 'r-c': [6] } },
-  { id: 'split', name: '부위별 나누기', text: '월 가슴, 화 등, 수 하체, 목 어깨, 금 팔, 토 전신', days: { 'r-chest-1': [1], 'r-back-1': [2], 'r-leg-1': [3], 'r-shoulder-1': [4], 'r-arm-1': [5], 'r-full-db': [6] } },
+  { id: 'one', per: 1, name: '주 1회', text: '토 전신', days: { 'r-w1': [6] } },
+  { id: 'two', per: 2, name: '주 2회', text: '월 전신 1, 목 전신 2', days: { 'r-w2-a': [1], 'r-w2-b': [4] } },
+  { id: 'full', per: 5, name: '주 5회 전신 위주', text: '월·목 전신 A, 화·금 전신 B, 토 그래플러', days: { 'r-a': [1, 4], 'r-b': [2, 5], 'r-c': [6] } },
+  { id: 'split', per: 6, name: '주 6회 부위별', text: '월 가슴, 화 등, 수 하체, 목 어깨, 금 팔, 토 전신', days: { 'r-chest-1': [1], 'r-back-1': [2], 'r-leg-1': [3], 'r-shoulder-1': [4], 'r-arm-1': [5], 'r-full-db': [6] } },
 ];
 
 // 예상 시간(분): 세트마다 40초 + 쉬는 시간

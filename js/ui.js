@@ -1,0 +1,71 @@
+// 여러 화면에서 같이 쓰는 표시용 도구
+import { parseDate } from './store.js';
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const fmt1 = (n) => (Math.round(n * 10) / 10).toString();
+export const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+export const fmtDate = (key) => {
+  const d = parseDate(key);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+};
+export const shortDate = (key) => {
+  const d = parseDate(key);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+// ---------- 아이콘 ----------
+export const I = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>',
+  lib: '<svg viewBox="0 0 24 24"><path d="M3 10h2V7h2v10H5v-3H3zM17 7h2v3h2v4h-2v3h-2zM8 11h8v2H8z"/></svg>',
+  log: '<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  food: '<svg viewBox="0 0 24 24"><path d="M7 2v9a2 2 0 0 1-2 2v9h2v-9a2 2 0 0 1-2-2V2M7 2v6M10 2v6a3 3 0 0 1-3 3M17 2c-2 0-3 3-3 6s1 5 3 5v9h2V2z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.6 4.6-1.9-.3a7 7 0 0 1-.6 1.5l1.1 1.6-1.8 1.8-1.6-1.1a7 7 0 0 1-1.5.6l-.3 1.9h-2.5l-.3-1.9a7 7 0 0 1-1.5-.6l-1.6 1.1-1.8-1.8 1.1-1.6a7 7 0 0 1-.6-1.5l-1.9-.3v-2.5l1.9-.3a7 7 0 0 1 .6-1.5L5.4 7.4l1.8-1.8 1.6 1.1a7 7 0 0 1 1.5-.6l.3-1.9h2.5l.3 1.9a7 7 0 0 1 1.5.6l1.6-1.1 1.8 1.8-1.1 1.6a7 7 0 0 1 .6 1.5l1.9.3z"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  cube: '<svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>',
+};
+
+// ---------- 공용 UI ----------
+export function header(title, { back = null, right = '' } = {}) {
+  return `<header class="top">
+    ${back ? `<a class="icon-btn" href="${back}" aria-label="뒤로">${I.back}</a>` : '<span class="brand">GAIN<b>LAB</b></span>'}
+    <h1>${esc(title)}</h1>
+    <div class="top-right">${right}</div>
+  </header>`;
+}
+export function progress(label, value, target, unit) {
+  const pct = target ? Math.min(100, (value / target) * 100) : 0;
+  return `<div class="prog">
+    <div class="prog-row"><span>${label}</span><span><b>${Math.round(value)}</b> / ${target ? Math.round(target) : '-'} ${unit}</span></div>
+    <div class="prog-bar"><i style="width:${pct}%"></i></div>
+  </div>`;
+}
+export function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
+}
+export function confirmBox(msg) {
+  return new Promise((resolve) => {
+    const d = document.createElement('div');
+    d.className = 'modal';
+    d.innerHTML = `<div class="modal-card"><p>${esc(msg)}</p><div class="row end"><button class="btn ghost" data-v="0">취소</button><button class="btn red" data-v="1">확인</button></div></div>`;
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b && e.target !== d) return;
+      d.remove();
+      resolve(b?.dataset.v === '1');
+    });
+    document.body.appendChild(d);
+  });
+}
+export const restText = (sec) => (sec >= 60 ? `${Math.floor(sec / 60)}분${sec % 60 ? ` ${sec % 60}초` : ''}` : `${sec}초`);
+export async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
+}
