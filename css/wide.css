@@ -33,6 +33,14 @@
   .cmp.two { width: 100%; }
   .fv { width: min(100%, (100vh - 384px) * var(--a)); width: min(100%, (100dvh - 384px) * var(--a)); }
   .fv-pair.two .fv { width: min(56%, (100vh - 384px) * var(--a)); width: min(56%, (100dvh - 384px) * var(--a)); }
+  .v-trainer { padding-bottom: 0; }
+  .tr.wide2 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); padding-bottom: 0; }
+  .tr-chat { min-height: calc(100vh - 74px - var(--safe-t)); min-height: calc(100dvh - 74px - var(--safe-t)); }
+  .tr .tr-side { display: flex; gap: 14px; }
+  .tr-bar .chips { flex-wrap: nowrap; }
+  body:has(.v-trainer) .toast { bottom: 118px; }
+  .tr-bar, .has-rest .tr-bar { bottom: 0; margin: 0; padding: 14px 0 calc(14px + var(--safe-b)); }
+  .has-rest .tr-bar { padding-bottom: 88px; }
   .page.fres { grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); }
   .fphone { width: min(100%, 75vh - 170px); width: min(100%, 75dvh - 170px); }
   .fphone.flat { width: 100%; }

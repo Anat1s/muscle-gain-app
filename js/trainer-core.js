@@ -320,13 +320,15 @@ export function stateText(state, now = new Date()) {
   return out.join('\n\n');
 }
 
-// 지난 대화를 API 모양으로. 글만 보내고, 지금 묻는 질문(대답이 아직 없는 마지막 말)은 뺌
+// 지난 대화를 API 모양으로. 글만 보내고, 답을 받지 못한 질문은 뺌
 export function chatHistory(chat, max = 12) {
   const h = [];
   for (const m of chat) {
     if (!m.text) continue;
-    if (m.role === 'user') h.push({ role: 'user', content: cut(m.text, 600) });
-    else if (h.length) {
+    if (m.role === 'user') {
+      if (h.at(-1)?.role === 'user') h.pop();
+      h.push({ role: 'user', content: cut(m.text, 600) });
+    } else if (h.length) {
       const did = (m.proposals || []).filter((p) => p.done).map((p) => p.title);
       h.push({ role: 'assistant', content: `${cut(m.text, 1200)}${did.length ? `\n(사용자가 적용함: ${did.join(', ')})` : ''}` });
     }

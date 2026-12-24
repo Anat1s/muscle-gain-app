@@ -8,7 +8,8 @@ import { PRESET_FOODS, BASIC_FOODS, searchFoods } from './data/foods.js';
 import { mealPlan } from './data/mealplan.js';
 import { recommend, gymDays } from './data/recommend.js';
 import { ROUTINE_CATS, WEEK_PLANS, routineMinutes, routineSets } from './data/routines.js';
-import { getKey, setKey, shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
+import { getKey, setKey } from './claude.js';
+import { shrink, sharePrompt, parseReply, analyzePhoto } from './photo.js';
 import {
   ACTIVITY, targets, dayTotals, analyze, weightSeries, recentIntake, weeklyVolume, muscleSets,
   exerciseHistory, currentWeight, profileReady, gainPlan, weeklyWeights, scheduledDays,
@@ -27,6 +28,7 @@ import * as body from './features/body.js';
 import * as photos from './features/photos.js';
 import * as scan from './features/scan.js';
 import * as formCheck from './features/form-check.js';
+import * as trainer from './features/trainer.js';
 
 const $app = document.getElementById('app');
 // 화면 하나는 views(그리기)·mounts(그린 뒤)·keeps(일부만 갱신)·leaves(떠날 때)로 이뤄짐. 새 화면은 features/ 에서 등록
@@ -114,7 +116,7 @@ views.home = () => {
   return `${header(fmtDate(d), { right: `<a class="icon-btn" href="#/settings" aria-label="설정">${I.gear}</a>` })}
   <main class="page wide2">
     <div class="col">
-    ${!profileReady(s.profile) ? `<a class="card cta" href="#/settings"><b>시작하기</b><span>나이·키·체중을 입력하면 증량 목표를 계산해요 →</span></a>` : ''}
+    ${!profileReady(s.profile) ? `<a class="card cta" href="#/settings"><b>시작하기</b><span>나이·키·체중을 입력하면 증량 목표를 계산해요 →</span></a>` : app.trainerCard(s)}
     <section class="card">
       <div class="card-h"><h2>오늘 운동</h2><a href="#/routines" class="link">루틴 관리</a></div>
       ${wo ? `<p class="muted">${esc(wo.name)} · ${done}/${all}세트 완료</p>${done < all || !all ? `<a class="btn red block" href="${wo.entries.length ? '#/play' : '#/workout'}">이어서 운동하기</a>` : `<a class="btn ghost block" href="#/done/${wo.id}">오늘 결과 보기</a>`}`
@@ -714,12 +716,12 @@ views.settings = () => {
       <div class="list">${pref('restAuto', '자동 시작', '세트를 완료하면 바로 시작해요')}${pref('restVibrate', '진동', '쉬는 시간이 끝나면 진동으로 알려요')}${pref('restSound', '소리', '짧은 알림음을 내요')}${pref('restNotify', '다른 앱을 볼 때도 알림', '알림 허용이 필요해요. 폰 절전 상태에 따라 늦을 수 있어요')}</div>
     </section>
     <form class="card stack" data-form="claude-key">
-      <h2>사진 칼로리 계산 ${getKey() ? '<span class="badge red">연결됨</span>' : ''}</h2>
-      <p class="muted">Claude API 키를 넣으면 앱에서 사진을 찍고 바로 계산돼요. 키가 없어도 Claude 앱으로 보내는 방법은 쓸 수 있어요.</p>
+      <h2>Claude 연결 ${getKey() ? '<span class="badge red">연결됨</span>' : ''}</h2>
+      <p class="muted">Claude API 키를 넣으면 사진 칼로리 계산과 AI 트레이너가 앱에서 바로 답해요. 키가 없어도 Claude 앱으로 보내는 방법은 쓸 수 있어요.</p>
       ${getKey() ? '<button type="button" class="btn ghost block danger" data-act="key-clear">키 지우기</button>' : `<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" required>
       <button class="btn block">연결</button>
       <ol class="cues small"><li><a class="link" href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>에 가입하고 크레딧을 충전해요.</li><li>API Keys에서 키를 만들어 복사해요.</li><li>월 사용 한도를 낮게 정해 두면 안전해요.</li></ol>
-      <p class="muted small">Claude 구독(Pro·Max)과는 따로 결제돼요. 사진 한 장에 대략 수십 원이에요.</p>`}
+      <p class="muted small">Claude 구독(Pro·Max)과는 따로 결제돼요. 사진 한 장이나 질문 하나에 대략 수십 원에서 100원쯤이에요.</p>`}
       <p class="muted small">키는 이 폰에만 저장되고 백업 파일에는 들어가지 않아요. 남의 폰에는 넣지 마세요.</p>
     </form>
     <section class="card stack">
@@ -730,7 +732,7 @@ views.settings = () => {
       <button class="btn ghost block danger" data-act="reset">모든 기록 지우기</button>
       ${!isStorageOk() ? '<p class="hint lv-warn">이 브라우저에서는 저장이 안 되고 있어요. 시크릿 모드라면 일반 모드로 열어 주세요.</p>' : ''}
     </section>
-    <p class="muted center small">GAIN LAB · 기록은 기기 안에만 저장돼요. 칼로리를 계산할 때만 그 사진과 설명이 Claude로 전송돼요.</p>
+    <p class="muted center small">GAIN LAB · 기록은 기기 안에만 저장돼요. 사진 칼로리를 계산하거나 트레이너에게 질문을 보낼 때만 그 사진이나 기록 요약이 Claude로 전송돼요.</p>
     </div>
   </main>`;
 };
@@ -1224,7 +1226,7 @@ $app.addEventListener('change', async (ev) => {
 });
 
 // ---------- 시작 ----------
-[play, body, photos, scan, formCheck].forEach((f) => f.register(app));
+[play, body, photos, scan, formCheck, trainer].forEach((f) => f.register(app));
 load();
 route = parseRoute();
 render();

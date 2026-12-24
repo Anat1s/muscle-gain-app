@@ -6,9 +6,9 @@ const isPose = (path) => /\/(vendor\/mediapipe|models\/pose)/.test(path);
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/demo.css', './css/features.css', './css/wide.css',
-  './js/app.js', './js/ui.js', './js/workout.js', './js/rest-clock.js', './js/timer.js', './js/videos.js', './js/store.js', './js/analysis.js', './js/charts.js', './js/photo.js',
+  './js/app.js', './js/ui.js', './js/workout.js', './js/rest-clock.js', './js/timer.js', './js/videos.js', './js/store.js', './js/analysis.js', './js/charts.js', './js/photo.js', './js/claude.js', './js/trainer-core.js',
   './js/sound.js', './js/idb.js', './js/photos.js', './js/body-state.js',
-  './js/features/play.js', './js/features/body.js', './js/features/photos.js', './js/features/scan.js', './js/features/form-check.js',
+  './js/features/play.js', './js/features/body.js', './js/features/photos.js', './js/features/scan.js', './js/features/form-check.js', './js/features/trainer.js',
   './js/pose/joints.js', './js/pose/posture.js', './js/pose/guide.js', './js/pose/engine.js', './js/pose/camera.js', './js/pose/draw.js', './js/pose/shot.js', './js/pose/stage.js',
   './js/pose/form.js', './js/pose/form-rules.js', './js/pose/form-view.js', './js/pose/form-live.js', './js/pose/back.js', './js/pose/replay.js', './js/pose/sync.js',
   './js/data/exercises.js', './js/data/foods.js', './js/data/mealplan.js', './js/data/recommend.js', './js/data/routines.js',

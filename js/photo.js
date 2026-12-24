@@ -1,16 +1,9 @@
 // 음식 사진 → 칼로리 계산
-// 방법 1: 사용자의 Claude API 키로 앱에서 바로 요청 (키는 이 폰에만 저장, 백업 파일에도 넣지 않음)
+// 방법 1: 사용자의 Claude API 키로 앱에서 바로 요청 (claude.js)
 // 방법 2: 키 없이 사진과 질문을 Claude 앱으로 보내고, 답을 붙여넣어 읽기
-const KEY = 'gainlab.claudeKey';
-const MODEL = 'claude-opus-5-6';
-const MAX_SIDE = 1568; // 영양성분표 글씨도 읽히면서 전송량은 작은 크기
+import { askJSON } from './claude.js';
 
-export function getKey() {
-  try { return localStorage.getItem(KEY) || ''; } catch { return ''; }
-}
-export function setKey(v) {
-  if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY);
-}
+const MAX_SIDE = 1568; // 영양성분표 글씨도 읽히면서 전송량은 작은 크기
 
 // 사진을 줄여 JPEG로 (위치 정보 같은 메타데이터도 이때 빠짐)
 export async function shrink(file) {
@@ -100,39 +93,17 @@ export function parseReply(text) {
 }
 
 export async function analyzePhoto(blob, hint, signal) {
-  const { Anthropic, betaJSONSchemaOutputFormat } = await import('../vendor/anthropic/anthropic.module.js');
-  // 서버가 없는 앱이라 폰에서 바로 요청. 키는 사용자 본인 것이고 다른 곳으로 보내지 않음
-  const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true, timeout: 120000, maxRetries: 1 });
-  try {
-    const res = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      system: RULES,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: betaJSONSchemaOutputFormat(SCHEMA) },
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await toBase64(blob) } },
-          { type: 'text', text: hint ? `사용자 설명: ${hint}` : '이 음식의 칼로리를 계산해 주세요.' },
-        ],
-      }],
-    }, { signal });
-    if (res.stop_reason !== 'end_turn' || !res.parsed_output) throw new Error('이번에는 계산하지 못했어요. 다시 시도해 주세요');
-    return normalize(res.parsed_output);
-  } catch (e) {
-    if (e instanceof Anthropic.APIUserAbortError) throw Object.assign(new Error('취소했어요'), { canceled: true });
-    if (e instanceof Anthropic.AuthenticationError) throw new Error('API 키가 맞지 않아요. 설정에서 다시 확인해 주세요');
-    if (e instanceof Anthropic.PermissionDeniedError) throw new Error('이 API 키로는 사용할 수 없어요. Claude Console에서 키 권한을 확인해 주세요');
-    if (e instanceof Anthropic.RateLimitError) throw new Error('요청이 많아요. 잠시 뒤 다시 해 주세요');
-    if (e instanceof Anthropic.APIConnectionError) throw new Error('연결이 안 돼요. 인터넷을 확인해 주세요');
-    if (e instanceof Anthropic.APIError) {
-      if (e.type === 'billing_error' || /credit balance/i.test(e.message)) throw new Error('API 크레딧이 부족해요. Claude Console에서 충전해 주세요');
-      if (e.status >= 500) throw new Error('Claude 서버가 바빠요. 잠시 뒤 다시 해 주세요');
-      throw new Error(`계산하지 못했어요 (오류 ${e.status ?? e.type ?? ''})`);
-    }
-    if (e instanceof Anthropic.AnthropicError) throw new Error('답을 읽지 못했어요. 다시 시도해 주세요');
-    throw e;
-  }
+  return normalize(await askJSON({
+    system: RULES,
+    schema: SCHEMA,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await toBase64(blob) } },
+        { type: 'text', text: hint ? `사용자 설명: ${hint}` : '이 음식의 칼로리를 계산해 주세요.' },
+      ],
+    }],
+    signal,
+    fail: '이번에는 계산하지 못했어요. 다시 시도해 주세요',
+  }));
 }

@@ -309,6 +309,13 @@ test('지난 대화: 글만, 사용자부터, 최근 것만', () => {
   // 앱이 바로 답한 것도 대화에 포함하되, 마지막이 사용자 차례로 끝나지 않게
   assert.equal(chatHistory([{ role: 'user', text: '안녕' }]).length, 0);
 });
+test('지난 대화: 답을 받지 못한 질문은 다시 보내지 않음', () => {
+  const h = chatHistory([
+    { role: 'user', text: '실패한 질문 1' }, { role: 'user', text: '실패한 질문 2' },
+    { role: 'user', text: '답 받은 질문' }, { role: 'claude', text: '답' }, { role: 'user', text: '마지막 실패' },
+  ]);
+  assert.deepEqual(h.map((m) => m.content), ['답 받은 질문', '답']);
+});
 test('저장하는 대화는 길어지지 않음', () => {
   const s = sample({ chat: Array.from({ length: 200 }, (_, i) => ({ id: `${i}`, role: i % 2 ? 'claude' : 'user', text: 'x' })) });
   trimChat(s);
