@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>Body viewer preview</title>
+<style>body{margin:0;background:#141518}#b{width:var(--w,500px);height:var(--h,760px)}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+</head><body><div id="b"></div>
+<script type="module">
+// 몸 3D 화면 미리보기: ?slim=0~1&yaw=라디안&levels=quads:1,chest:.5
+import { BodyViewer } from '../js/demo/body-viewer.js';
+const q = new URLSearchParams(location.search);
+const v = (window.viewer = new BodyViewer(document.getElementById('b'), { slim: true, spin: false, yaw: +(q.get('yaw') || 0) }));
+v.setSlim(+(q.get('slim') || 0));
+v.setLevels(Object.fromEntries((q.get('levels') || '').split(',').filter(Boolean).map((x) => x.split(':')).map(([k, n]) => [k, +n])));
+v.ready.then(() => setTimeout(() => { window.ready = true; }, 300));
+</script></body></html>

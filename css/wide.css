@@ -25,6 +25,9 @@
   .list.grid .item:last-child { border-bottom: 1px solid var(--line); }
   .stick .demo-box { height: calc(100vh - 170px); height: calc(100dvh - 170px); max-height: 760px; }
   .page.wide2 > .col:only-child { grid-column: 1 / -1; }
+  .stick .body-canvas { height: calc(100vh - 158px); height: calc(100dvh - 158px); max-height: 820px; }
+  .stick .with-tip .body-canvas { height: calc(100vh - 204px); height: calc(100dvh - 204px); }
+  .body-page .tabs { max-width: 560px; }
   .hscroll { flex-wrap: wrap; }
   .demo-chip { flex: 1 1 130px; }
 

@@ -23,6 +23,7 @@ import {
 } from './workout.js';
 import { askNotify } from './timer.js';
 import * as play from './features/play.js';
+import * as body from './features/body.js';
 
 const $app = document.getElementById('app');
 // 화면 하나는 views(그리기)·mounts(그린 뒤)·keeps(일부만 갱신)·leaves(떠날 때)로 이뤄짐. 새 화면은 features/ 에서 등록
@@ -88,6 +89,10 @@ function routineList(s, todayId = null) {
 // ---------- 화면들 ----------
 
 // 홈
+const QUICK = [
+  ['body/map', I.map, '근육 지도'], ['body/grow', I.grow, '몸 성장'], ['body/photos', I.photo, '몸 사진'],
+  ['body/scan', I.scan, '체형 분석'], ['form', I.form, '자세 체크'], ['trainer', I.chat, 'AI 트레이너'],
+];
 views.home = () => {
   const s = load();
   const d = today();
@@ -134,6 +139,10 @@ views.home = () => {
       <div class="card-h"><h2>오늘 식단</h2><a href="#/diet" class="link">기록 →</a></div>
       ${progress('칼로리', tot.kcal, tg?.kcal, 'kcal')}
       ${progress('단백질', tot.p, tg?.protein, 'g')}
+    </section>
+    <section class="card">
+      <h2>내 몸</h2>
+      <div class="quick">${QUICK.filter(([to]) => views[to.split('/')[0]] && (!to.startsWith('body/') || app.bodyTabs[to.slice(5)])).map(([to, ic, label]) => `<a href="#/${to}">${ic}${label}</a>`).join('')}</div>
     </section>
     <section>
       <div class="card-h pad"><h2>3D 동작 시연</h2><a href="#/library" class="link">전체 운동 →</a></div>
@@ -657,7 +666,7 @@ views.stats = () => {
       <p class="legend">점진적으로 늘어나면 근육이 자랄 자극이 충분하다는 신호예요.</p>
     </section>
     <section class="card">
-      <h2>이번 주 부위별 세트</h2>
+      <div class="card-h"><h2>이번 주 부위별 세트</h2><a href="#/body/map" class="link">근육 지도 →</a></div>
       <div class="msets">${Object.entries(MUSCLES).map(([k, v]) => {
     const n = ms[k] || 0;
     return `<div class="mset"><span>${v}</span><div class="mbar"><i style="width:${Math.min(100, (n / 20) * 100)}%" class="${n >= 10 ? 'ok' : ''}"></i><em style="left:50%"></em></div><b>${fmt1(n)}</b></div>`;
@@ -726,7 +735,7 @@ views.settings = () => {
 const TABS = [
   ['home', '홈', I.home], ['library', '운동', I.lib], ['workout', '기록', I.log], ['diet', '식단', I.food], ['stats', '분석', I.stats],
 ];
-const TAB_OF = { ex: 'library', routines: 'home', routine: 'home', settings: 'home', photo: 'diet', play: 'workout', done: 'workout', form: 'library', body: 'stats', trainer: 'home' };
+const TAB_OF = { ex: 'library', routines: 'home', routine: 'home', settings: 'home', photo: 'diet', play: 'workout', done: 'workout', form: 'library', body: 'home', trainer: 'home' };
 let route = { name: 'home', arg: null };
 let shown = null; // 지금 화면에 그려져 있는 route
 
@@ -1022,6 +1031,7 @@ Object.assign(forms, {
       s.weights.push({ date: today(), kg });
     });
     toast(`${kg}kg 기록했어요`);
+    app.cheerGrowth();
   },
   video: (f) => {
     const url = f.url.value.trim();
@@ -1209,7 +1219,7 @@ $app.addEventListener('change', async (ev) => {
 });
 
 // ---------- 시작 ----------
-[play].forEach((f) => f.register(app));
+[play, body].forEach((f) => f.register(app));
 load();
 route = parseRoute();
 render();

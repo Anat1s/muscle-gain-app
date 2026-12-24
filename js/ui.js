@@ -24,6 +24,12 @@ export const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.2" r="2.4"/><path d="M8.2 7.6h7.6c1.3 0 2.3.9 2.6 2.2l1 5.2-1.9.4-1.2-4.2v3.2L15.4 22h-2.3L12 15.8 10.9 22H8.600l-.9-7.600v-3.200L6.5 15.400l-1.9-.4 1-5.200c.3-1.3 1.3-2.2 2.6-2.200z"/></svg>',
+  grow: '<svg viewBox="0 0 24 24"><path d="M4 18l5.5-6 3.5 3.500L20 7M14.5 7H20v5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  photo: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 17l5-5 3.5 3.5 2-2L19.5 17"  fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="15.5" cy="9" r="1.6"/></svg>',
+  scan: '<svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="8.3" r="1.9"/><path d="M12 10.800v4M8.7 12h6.600M12 14.800l-2 3.400M12 14.800l2 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  form: '<svg viewBox="0 0 24 24"><path d="M7 20l2.5-6.500L6 9.5 12.5 6l4 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="4.5" r="2"/><path d="M14 17l2.5 2.500L21 15" fill="none" stroke="#4fd18b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4.5 4V16H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10.500h.01M12 10.500h.01M16 10.500h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   cube: '<svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>',
 };

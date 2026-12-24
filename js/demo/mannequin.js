@@ -13,6 +13,7 @@ const CLAV = [0.02, 0.18, 0.03]; // 쇄골이 도는 중심 (가슴 노드 기�
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 const MODEL_URL = new URL('../../models/mannequin.glb', import.meta.url);
 const MUSCLE_URL = new URL('../../models/muscles.bin', import.meta.url); // 정점마다 어느 근육인지 (tools/sculpt/muscles.py)
+const SLIM_URL = new URL('../../models/slim.bin', import.meta.url); // 마른 몸과의 차이 (tools/sculpt/slim.py)
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -95,6 +96,30 @@ function loadMuscles() {
   }
   return musclePromise;
 }
+// 마른 몸 모양을 덧붙인 지오메트리. 시연에서 쓰는 원본은 건드리지 않음
+let slimPromise = null;
+function loadSlim() {
+  slimPromise ||= fetch(SLIM_URL)
+    .then((r) => { if (!r.ok) throw new Error(`몸 모양 파일 오류 (${r.status})`); return r.arrayBuffer(); })
+    .catch((e) => { slimPromise = null; console.warn(e); return null; });
+  return slimPromise;
+}
+function withSlim(meshes, buf) {
+  const total = meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0);
+  let from = 0;
+  return meshes.map((m) => {
+    const n = m.geometry.attributes.position.count;
+    const g = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a);
+    g.setIndex(m.geometry.index);
+    g.morphTargetsRelative = true;
+    const add = (key, arr) => { g.morphAttributes[key] = [...(m.geometry.morphAttributes[key] || []), new THREE.BufferAttribute(arr, 3, true)]; };
+    add('position', new Int16Array(buf, from * 6, n * 3));
+    add('normal', new Int8Array(buf, total * 6 + from * 3, n * 3));
+    from += n;
+    return { ...m, geometry: g };
+  });
+}
 // 근육 번호 → 색 진하기(0~1). 경계가 톱니처럼 보이지 않게 이웃 정점과 섞음
 function targetLevels(ids, index, level) {
   const n = ids.length;
@@ -116,28 +141,33 @@ function targetLevels(ids, index, level) {
 }
 const TARGET_GREEN = { value: new THREE.Color(0x12c94a) };
 // 타겟 근육을 초록으로 칠함 (근육 결과 그림자는 그대로 보임)
+// pick: 손으로 고른 근육을 밝게 깜빡임 (근육 지도에서만 씀)
 function paintTargets(mat, cloth = false) {
+  mat.userData.pick = { value: 0 };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGreen = TARGET_GREEN;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTarget;\nvarying float vTarget;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTarget = aTarget;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTarget;\nuniform vec3 uGreen;')
+    sh.uniforms.uPick = mat.userData.pick;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTarget;\nattribute float aPick;\nvarying float vTarget;\nvarying float vPick;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTarget = aTarget;\nvPick = aPick;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTarget;\nvarying float vPick;\nuniform float uPick;\nuniform vec3 uGreen;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${cloth ? 'diffuseColor.rgb = mix(diffuseColor.rgb, uGreen * vColor.rgb * mix(0.22, 0.72, vTarget), smoothstep(0.08, 0.34, vTarget));' // 빨강과 섞이면 누래지므로 진하기는 밝기로 표현
     : 'diffuseColor.rgb = mix(diffuseColor.rgb, uGreen * vColor.rgb, vTarget);'}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uGreen * vColor.rgb * vTarget * ${cloth ? '0.05' : '0.16'};`);
+        totalEmissiveRadiance += uGreen * vColor.rgb * vTarget * ${cloth ? '0.05' : '0.16'} + vec3(0.75, 1.0, 0.8) * vPick * uPick;`);
   };
   return mat;
 }
 
-function makeMaterials() {
+function makeMaterials(plain) {
   return {
     body: paintTargets(new THREE.MeshPhysicalMaterial({
       color: 0x9293a0, roughness: 0.4, metalness: 0, vertexColors: true,
       clearcoat: 0.42, clearcoatRoughness: 0.34,
     })),
-    shorts: paintTargets(new THREE.MeshPhysicalMaterial({
+    shorts: plain ? paintTargets(new THREE.MeshPhysicalMaterial({
+      color: 0x62636d, roughness: 0.5, metalness: 0, vertexColors: true, clearcoat: 0.2, clearcoatRoughness: 0.4,
+    })) : paintTargets(new THREE.MeshPhysicalMaterial({
       color: 0xb80a14, roughness: 0.32, metalness: 0, vertexColors: true,
       clearcoat: 0.5, clearcoatRoughness: 0.24, sheen: 0.2, sheenColor: new THREE.Color(0xff4a4a), sheenRoughness: 0.5,
     }), true),
@@ -198,7 +228,9 @@ const HANDS = {
 };
 
 export class Mannequin {
-  constructor() {
+  // slim: 마른 몸 ↔ 지금 모델 사이를 섞을 수 있게 모양 파일을 더 받음 (몸 성장 화면)
+  // plain: 반바지도 회색으로 해서 초록 진하기를 몸과 똑같이 읽을 수 있게 함 (근육 지도)
+  constructor({ slim = false, plain = false } = {}) {
     this.group = new THREE.Group();
     this.root = node(this.group, 0, 1.016, 0);
     this.pelvis = node(this.root, 0, 0, 0);
@@ -206,7 +238,7 @@ export class Mannequin {
     this.chest = node(this.spine, 0, 0.22, 0);
     this.neck = node(this.chest, 0, 0.2, 0);
     this.head = node(this.neck, 0, 0.1, 0);
-    this.mats = makeMaterials();
+    this.mats = makeMaterials(plain);
     this.meshes = [];
     this.M = null; // 뼈 이름 → 행렬 (모델을 읽은 뒤 채움)
     this.grip = null;
@@ -236,20 +268,35 @@ export class Mannequin {
       const ld = V(Math.sin(l) * k, -Math.cos(l), 0);
       this.leg[s] = { k, bindQ: frameQ(ld.clone().negate(), V(0, 0, 1), Q()), hip: V(), kn: V(), an: V(), tgt: V(), pole: V(), bend: V(), th: Q(), sh: Q(), ft: Q(), q: Q() };
     }
-    this.ready = Promise.all([loadModel(), loadMuscles()]).then(([m, ids]) => { this.muscleIds = ids; this.attach(m); });
+    this.ready = Promise.all([loadModel(), loadMuscles(), slim ? loadSlim() : null]).then(([m, ids, buf]) => {
+      this.muscleIds = ids;
+      this.hasSlim = !!buf;
+      this.attach(buf ? { ...m, meshes: withSlim(m.meshes, buf) } : m);
+    });
+  }
+
+  // 0 = 원래 모델, 1 = 마른 몸
+  setSlim(v) {
+    this.slim = v;
+    if (this.hasSlim) this.meshes.forEach((m) => { m.morphTargetInfluences[m.morphTargetInfluences.length - 1] = v; });
   }
 
   // 타겟 근육: { main: [...], sub: [...] }
   setTargets(t) {
     this.targets = t || null;
+    this.setLevels(Object.fromEntries([...(t?.sub || []).map((m) => [m, 0.42]), ...(t?.main || []).map((m) => [m, 1])]));
+  }
+
+  // 근육마다 초록색 진하기(0~1)
+  setLevels(levels, attr = 'aTarget') {
     let from = 0;
+    const level = MUSCLE_IDS.map((id) => (id && levels[id]) || 0);
     for (const mesh of this.meshes) {
       const g = mesh.geometry;
       const n = g.attributes.position.count;
       const ids = this.muscleIds?.subarray(from, from + n);
       from += n;
-      const level = MUSCLE_IDS.map((id) => (!t || !id ? 0 : t.main.includes(id) ? 1 : t.sub.includes(id) ? 0.42 : 0));
-      g.setAttribute('aTarget', new THREE.BufferAttribute(ids?.length === n ? targetLevels(ids, g.index.array, level) : new Uint8Array(n), 1, true));
+      g.setAttribute(attr, new THREE.BufferAttribute(ids?.length === n ? targetLevels(ids, g.index.array, level) : new Uint8Array(n), 1, true));
     }
   }
 
@@ -279,6 +326,7 @@ export class Mannequin {
       this.meshes.push(mesh);
     }
     this.setTargets(this.targets);
+    if (this.slim != null) this.setSlim(this.slim);
     if (this.pose) this.apply(this.pose);
   }
 

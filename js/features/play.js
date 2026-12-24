@@ -215,7 +215,7 @@ export function register(app) {
         <div class="col">
           ${up.length ? `<section class="card"><h2>다음에 올릴 운동</h2><div class="list">${up.map(({ e, rec }) => `<div class="item"><div><b>${nameOf(e.exId)}</b><small>${esc(rec.note)}</small></div><b class="up">${fmt1(rec.weight)}kg</b></div>`).join('')}</div></section>` : ''}
           <section class="card"><h2>오늘 쓴 근육</h2><p>${r.muscles.slice(0, 8).map((m) => `<span class="chip static">${MUSCLE_KO[m]}</span>`).join(' ')}</p>
-            ${app.views.body ? '<a class="btn ghost block" href="#/body/map">근육 지도에서 보기</a>' : ''}</section>
+            ${app.views.body ? `<${w.date === today() ? 'button data-act="body-today"' : 'a href="#/body/map"'} class="btn ghost block">근육 지도에서 보기</${w.date === today() ? 'button' : 'a'}>` : ''}</section>
           ${tg && w.date === today() ? `<section class="card"><h2>이제 먹을 차례</h2><p class="muted">${leftP > 0 ? `오늘 단백질이 <b>${leftP}g</b> 남았어요. 우유 한 컵에 8g, 달걀 하나에 6g쯤 돼요.` : '오늘 단백질 목표를 채웠어요. 잘 자는 것까지가 운동이에요.'}</p>
             <a class="btn ghost block" href="#/diet">식단 기록하기</a></section>` : ''}
           <a class="btn block" href="#/home">홈으로</a>
