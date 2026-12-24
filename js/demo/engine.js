@@ -637,7 +637,12 @@ export class DemoPlayer {
     this.ro.observe(container);
     this.onResize();
     this.loop = this.loop.bind(this);
-    this.onVis = () => (document.hidden ? this.pause() : this.play());
+    // 다른 앱에 갔다 오면 보고 있던 상태 그대로 (멈춰 뒀으면 멈춘 채로)
+    this.onVis = () => {
+      if (document.hidden) {
+        if (this.running) { this.resume = true; this.pause(); }
+      } else if (this.resume) { this.resume = false; this.play(); }
+    };
     document.addEventListener('visibilitychange', this.onVis);
     this.setStep(-1);
     this.tick(0);

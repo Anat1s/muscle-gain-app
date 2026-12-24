@@ -67,7 +67,8 @@
 .ring circle + circle { stroke: var(--red2); stroke-linecap: round; transition: stroke-dasharray .3s linear; }
 .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 23px var(--font-display); font-variant-numeric: tabular-nums; }
 .play-next { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
-.play-next small { color: var(--muted); }
+.play-next .ex-pic { width: 46px; height: 46px; margin: -4px 0 -4px -4px; }
+.play-next small { color: var(--muted); white-space: nowrap; }
 .play-next b { flex: 1; }
 .play-next svg { transform: scaleX(-1); color: var(--muted); }
 

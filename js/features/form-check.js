@@ -3,7 +3,7 @@
 import { load, update, uid, today } from '../store.js';
 import { EXERCISES, EX_BY_ID, MUSCLES } from '../data/exercises.js';
 import { DEMOS } from '../demo/demos.js';
-import { esc, fmtDate, I, header, toast, busy, confirmBox } from '../ui.js';
+import { esc, fmtDate, I, exPic, header, toast, busy, confirmBox } from '../ui.js';
 import { tone } from '../sound.js';
 import { workoutOn, routineForDay, completeSet, remaining } from '../workout.js';
 import { analyzeForm, specOf } from '../pose/form.js';
@@ -56,7 +56,7 @@ export function register(app) {
   function item(e, s) {
     const last = [...s.forms].reverse().find((f) => f.exId === e.id);
     const sp = specOf(e.id);
-    return `<a class="item" href="#/form/${e.id}"><div><b>${esc(e.name)}</b><small>${last ? `${fmtDate(last.date)} · ${scoreText(last)}` : sp?.none ? '뼈대를 보며 직접 확인' : `${Object.keys(viewsOf(e.id)).map((v) => SIDE_KO[v]).join(' · ')} 찍어요`}</small></div>${I.play}</a>`;
+    return `<a class="item" href="#/form/${e.id}">${exPic(e.id, true)}<div class="grow"><b>${esc(e.name)}</b><small>${last ? `${fmtDate(last.date)} · ${scoreText(last)}` : sp?.none ? '뼈대를 보며 직접 확인' : `${Object.keys(viewsOf(e.id)).map((v) => SIDE_KO[v]).join(' · ')} 찍어요`}</small></div>${I.play}</a>`;
   }
   function groups(s) {
     const hit = (e) => (e.name + e.en).toLowerCase().includes(query.toLowerCase());
@@ -78,7 +78,7 @@ export function register(app) {
         <div id="form-list" class="fgroups">${groups(s)}</div>
       </main>`;
   }
-  const pastItem = (r) => `<button class="item" data-act="form-open" data-id="${r.id}"><div><b>${esc(EX_BY_ID[r.exId]?.name || r.exId)}</b><small>${fmtDate(r.date)} · ${scoreText(r)}</small>${r.issues.length ? `<small>${r.issues.map((x) => esc(x.name)).join(', ')}</small>` : ''}</div>${I.play}</button>`;
+  const pastItem = (r) => `<button class="item" data-act="form-open" data-id="${r.id}">${EX_BY_ID[r.exId] ? exPic(r.exId) : ''}<div class="grow"><b>${esc(EX_BY_ID[r.exId]?.name || r.exId)}</b><small>${fmtDate(r.date)} · ${scoreText(r)}</small>${r.issues.length ? `<small>${r.issues.map((x) => esc(x.name)).join(', ')}</small>` : ''}</div>${I.play}</button>`;
 
   // ---------- 찍기 전 안내 ----------
   function guideHtml(id) {

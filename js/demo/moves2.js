@@ -270,7 +270,7 @@ S('LOWER', '통증이 있으면 바로 멈추기', 2.4, cam([3.3, 2.7, 3.2], [0,
 const freeArm = (x, y, z) => at('hang', [-x, y, z], [-0.4, 0.1, -1]);
 const SN = (o) => ({ thumb: PRONATED, ...o });
 const SNP = {
-  floor: SN({ root: [0, 0.485, -0.36], pelvis: [55, 0, 0], spine: [6, 0, 0], chest: [4, 0, 0], neck: [-18, 0, 0], head: [-14, 0, 0], h: [0.05, 0.08, 0.1], pole: [1, 0.1, -0.6], f: [0.3, -0.4, 0.25], heel: 0 }),
+  floor: SN({ root: [0, 0.485, -0.36], pelvis: [55, 0, 0], spine: [6, 0, 0], chest: [4, 0, 0], neck: [-18, 0, 0], head: [-14, 0, 0], h: [0.01, 0.08, 0.11], pole: [1, 0.1, -0.6], f: [0.3, -0.4, 0.25], heel: 0 }),
   knee: SN({ root: [0, 0.8, -0.22], pelvis: [40, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [-14, 0, 0], head: [-10, 0, 0], h: [0.08, 0.5, 0.17], pole: [1, 0.1, -0.6], f: [0.3, -0.42, 0.1], heel: 0 }),
   hip: SN({ root: [0, 0.995, 0.02], pelvis: [2, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], h: [0.15, 0.98, 0.215], pole: [1, 0.6, -0.4], f: [0.32, -0.42, -0.05], heel: 22 }),
   high: SN({ root: [0, 1.01, 0.02], pelvis: [-2, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [-4, 0, 0], h: [0.21, 1.36, 0.24], pole: [1, 0.7, -0.35], f: [0.34, -0.4, 0], heel: 26 }),
@@ -279,7 +279,7 @@ const SNP = {
   top: SN({ root: [0, 1.0, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], h: [0.23, 2.239, -0.02], pole: [1, -0.3, 0.3], f: [0.2, -0.52, 0.03], heel: 0 }),
 };
 const snatch = ({ h, pole, f, heel, thumb, ...p }) => ({
-  ...p, handL: at('world', h, pole, { thumb }), handR: freeArm(...f), footL: tiptoe(0.19, 0, heel), footR: tiptoe(-0.19, 0, heel), ...pitches(heel),
+  ...p, handL: at('world', h, pole, { thumb }), handR: freeArm(...f), footL: tiptoe(0.205, 0, heel), footR: tiptoe(-0.205, 0, heel), ...pitches(heel),
 });
 list.push({
   id: 'db-snatch', title: 'ONE-ARM', subtitle: 'DUMBBELL SNATCH',
@@ -295,7 +295,7 @@ list.push({
   ],
 });
 
-const TH_RACK = { p: [0.235, 0.265, 0.185], pole: [0.35, -1, 0.35], thumb: norm([-0.45, 0, -0.9]) };
+const TH_RACK = { p: [0.235, 0.279, 0.19], pole: [0.35, -1, 0.35], thumb: norm([-0.45, 0, -0.9]) };
 const TH_TOP = { p: [0.25, 0.898, 0.0], pole: [0.9, -0.3, 0.35], thumb: norm([-1, 0, -0.15]) };
 const rack = (t) => both(at('chest', add(mixV(TH_RACK.p, TH_TOP.p, t), [0.2 * sin(Math.PI * t), 0, 0]), mixV(TH_RACK.pole, TH_TOP.pole, t), { thumb: mixV(TH_RACK.thumb, TH_TOP.thumb, t) }));
 const TH_UP = { root: [0, 1.0, 0], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], t: 0 };
@@ -315,18 +315,21 @@ list.push({
 // 터키시 겟업: 왼손은 늘 어깨 위로 곧게, 오른손·발로 바닥을 짚으며 일어섬
 const TG = {
   lie: { root: [0, 0.15, 0], pelvis: [-90, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [6, 0, 0], head: [4, 0, 0], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.2, 0.065, 0.93], footPitchR: -72, kneePoleL: [0.1, 1, 0.2], kneePoleR: [-0.1, 1, 0.1], hR: [-0.62, 0.036, -0.3], pR: [-0.3, 0.2, -1], hd: [-0.6, 0, 0.8], palm: [0, -1, 0] },
-  elbow: { root: [0, 0.18, 0.0], pelvis: [-58, 0, 8], spine: [12, -18, 6], chest: [10, -24, 8], neck: [4, 14, 0], head: [2, 12, 0], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.24, 0.065, 0.92], footPitchR: -72, kneePoleL: [0.1, 1, 0.2], kneePoleR: [-0.1, 1, 0.1], hR: [-0.62, 0.036, -0.2], pR: [0.2, -1, -0.5], hd: [-0.7, 0, 0.7], palm: [0, -1, 0] },
-  hand: { root: [0, 0.215, 0.0], pelvis: [-34, 0, 14], spine: [10, -12, 8], chest: [4, -18, 8], neck: [-2, 12, 0], head: [-4, 12, 0], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.24, 0.065, 0.92], footPitchR: -72, kneePoleL: [0.1, 1, 0.2], kneePoleR: [-0.1, 1, 0.1], hR: [-0.6, 0.036, -0.2], pR: [-0.4, 0, -1], hd: [-1, 0, 0.1], palm: [0, -1, 0] },
+  elbow: { root: [0, 0.18, 0.0], pelvis: [-58, 0, 8], spine: [12, -18, 6], chest: [10, -24, 8], neck: [4, 14, 0], head: [2, 12, 0], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.24, 0.065, 0.9], footPitchR: -72, kneePoleL: [0.1, 1, 0.2], kneePoleR: [-0.1, 1, 0.1], hR: [-0.62, 0.036, -0.2], pR: [0.2, -1, -0.5], hd: [-0.7, 0, 0.7], palm: [0, -1, 0] },
+  hand: { root: [0, 0.215, 0.0], pelvis: [-34, 0, 14], spine: [10, -12, 8], chest: [4, -18, 8], neck: [-2, 12, 0], head: [-4, 12, 0], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.24, 0.065, 0.9], footPitchR: -72, kneePoleL: [0.1, 1, 0.2], kneePoleR: [-0.1, 1, 0.1], hR: [-0.6, 0.036, -0.2], pR: [-0.4, 0, -1], hd: [-1, 0, 0.1], palm: [0, -1, 0] },
   bridge: { root: [-0.02, 0.41, 0.03], pelvis: [-22, 0, 32], spine: [6, -8, 12], chest: [2, -10, 10], neck: [-2, 10, -6], head: [-4, 10, -6], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.26, 0.08, 0.66], footPitchR: -30, kneePoleL: [0.2, 1, 0.5], kneePoleR: [-0.5, 1, 0.3], hR: [-0.6, 0.036, -0.2], pR: [-0.4, 0, -1], hd: [-1, 0, 0.1], palm: [0, -1, 0] },
   pass: { root: [-0.02, 0.5, 0.02], pelvis: [-8, 0, 42], spine: [4, -6, 15], chest: [2, -8, 12], neck: [-2, 8, -10], head: [-4, 9, -10], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.22, 0.25, 0.08], footPitchR: 20, kneePoleL: [0.2, 0.8, 0.8], kneePoleR: [-0.6, 0.5, 0.8], hR: [-0.6, 0.036, -0.2], pR: [-0.4, 0, -1], hd: [-1, 0, 0.1], palm: [0, -1, 0] },
-  sweep: { root: [-0.02, 0.5, 0.02], pelvis: [2, 0, 48], spine: [2, -4, 18], chest: [0, -6, 12], neck: [-2, 6, -10], head: [-4, 8, -10], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.2, 0.2, -0.44], footPitchR: 66, kneePoleL: [0.2, 0.6, 1], kneePoleR: [-0.4, -0.6, 0.8], hR: [-0.6, 0.036, -0.2], pR: [-0.4, 0, -1], hd: [-1, 0, 0.1], palm: [0, -1, 0] },
-  kneel: { root: [0.02, 0.575, 0.03], pelvis: [2, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [-4, 0, 0], head: [-6, 0, 0], footL: [0.16, 0.08, 0.42], footPitchL: 0, footR: [-0.12, 0.195, -0.42], footPitchR: 62, kneePoleL: [0.15, 0.4, 1], kneePoleR: [-0.1, -0.5, 1], hR: [-0.36, 0.56, 0.06], pR: [-0.5, 0.1, -1], hd: [-0.15, -1, 0.1], palm: [1, -0.1, 0] },
+  sweep: { root: [-0.02, 0.512, 0.02], pelvis: [2, 0, 48], spine: [2, -4, 18], chest: [0, -6, 12], neck: [-2, 6, -10], head: [-4, 8, -10], footL: [0.2, 0.08, 0.42], footPitchL: 0, footR: [-0.2, 0.2, -0.44], footPitchR: 66, kneePoleL: [0.2, 0.6, 1], kneePoleR: [-0.4, -0.6, 0.8], hR: [-0.6, 0.036, -0.2], pR: [-0.4, 0, -1], hd: [-1, 0, 0.1], palm: [0, -1, 0] },
+  kneel: { root: [0.02, 0.59, 0.03], pelvis: [2, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [-4, 0, 0], head: [-6, 0, 0], footL: [0.16, 0.08, 0.42], footPitchL: 0, footR: [-0.12, 0.195, -0.42], footPitchR: 62, kneePoleL: [0.15, 0.4, 1], kneePoleR: [-0.1, -0.5, 1], hR: [-0.36, 0.56, 0.06], pR: [-0.5, 0.1, -1], hd: [-0.15, -1, 0.1], palm: [1, -0.1, 0] },
   rise: { root: [0.03, 0.78, 0.26], pelvis: [14, 0, 0], spine: [2, 0, 0], chest: [-4, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], footL: [0.15, 0.08, 0.42], footPitchL: 0, footR: [-0.12, 0.19, -0.26], footPitchR: 50, kneePoleL: [0.15, 0.2, 1], kneePoleR: [-0.1, -0.1, 1], hR: [-0.38, 0.72, 0.28], pR: [-0.5, 0.1, -1], hd: [-0.15, -1, 0.1], palm: [1, -0.1, 0] },
   stand: { root: [0, 1.0, 0.4], pelvis: [0, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [-2, 0, 0], head: [-4, 0, 0], footL: [0.14, 0.08, 0.42], footPitchL: 0, footR: [-0.14, 0.08, 0.38], footPitchR: 0, kneePoleL: [0.2, 0, 1], kneePoleR: [-0.2, 0, 1], hR: [-0.34, 0.95, 0.42], pR: [-0.4, 0.1, -1], hd: [-0.1, -1, 0.05], palm: [1, 0, 0] },
 };
+// 발끝을 들고 있을 때는 둥근 뒤꿈치가 바닥에 닿는 높이로 (발목에서 뒤꿈치까지의 거리)
+const heelY = (deg) => Math.max(...[[0.073, 0.062], [0.066, 0.071], [0.058, 0.075]].map(([y, z]) => y * cos(deg * DEG) + z * sin(-deg * DEG))) - 0.004;
 const getup = ({ hR, pR, hd, palm, ...p }) => {
   const s = raisedShoulder(fk(p), [0, 1, 0]);
-  return { ...p, handL: at('world', add(s, [0.005, 0.651, 0]), [1, 0, -0.3]), handR: at('world', hR, pR, { hd, palm }) };
+  const [x, y, z] = p.footR;
+  return { ...p, footR: [x, p.footPitchR < 0 ? Math.max(y, heelY(p.footPitchR)) : y, z], handL: at('world', add(s, [0.005, 0.651, 0]), [1, 0, -0.3]), handR: at('world', hR, pR, { hd, palm }) };
 };
 list.push({
   id: 'turkish-getup', title: 'TURKISH', subtitle: 'GET-UP',

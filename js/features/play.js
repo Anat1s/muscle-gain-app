@@ -7,7 +7,7 @@ import { MUSCLE_KO } from '../demo/muscles.js';
 import { workoutOn, lastSets, setsText, setDefaults, completeSet, focusEntry, remaining, weightStep } from '../workout.js';
 import { startRest, stopRest, addRest, restState, onRest, hideRestBar, keepAwake } from '../timer.js';
 import { clock } from '../rest-clock.js';
-import { esc, fmt1, fmtDate, I, header, toast, confirmBox } from '../ui.js';
+import { esc, fmt1, fmtDate, I, exPic, header, toast, confirmBox } from '../ui.js';
 
 export function register(app) {
   let ei = null; // 보고 있는 운동
@@ -83,7 +83,7 @@ export function register(app) {
     ? `<button data-act="play-undo" data-si="${i}" aria-label="${i + 1}세트 되돌리기">✓ ${esc(setsText([q], unit))}</button>` : `<span>${i + 1}세트</span>`)).join('')}
         <button class="add" data-act="play-add">+ 세트</button></div>
       <ul class="cues small">${(ex?.cues || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-      ${next ? `<button class="play-next" data-act="play-go" data-ei="${ei + 1}"><small>다음 운동</small><b>${esc(EX_BY_ID[next.exId]?.name)}</b>${I.back}</button>` : ''}`;
+      ${next ? `<button class="play-next" data-act="play-go" data-ei="${ei + 1}">${EX_BY_ID[next.exId] ? exPic(next.exId) : ''}<small>다음 운동</small><b>${esc(EX_BY_ID[next.exId]?.name)}</b>${I.back}</button>` : ''}`;
   }
 
   app.views.play = () => {
@@ -201,6 +201,7 @@ export function register(app) {
     const leftP = tg ? Math.max(0, Math.round(tg.protein - dayTotals(s, w.date).p)) : 0;
     const stat = (v, l) => `<div class="gstat"><b>${v}</b><span>${l}</span></div>`;
     const nameOf = (x) => esc(EX_BY_ID[x]?.name || x);
+    const pic = (x) => (EX_BY_ID[x] ? exPic(x) : '');
     return `${header('운동 마무리', { back: '#/home' })}
       <main class="page wide2">
         <div class="col">
@@ -209,11 +210,11 @@ export function register(app) {
             ${r.volumeDiff != null ? `<p class="hint lv-${r.volumeDiff >= 0 ? 'good' : 'info'}">지난번 같은 루틴(${fmtDate(r.last.date)})보다 총무게가 <b>${Math.abs(Math.round(r.volumeDiff))}% ${r.volumeDiff >= 0 ? '늘었어요' : '줄었어요'}</b>${r.volumeDiff < 0 ? '. 잠이나 식사가 부족했다면 자연스러운 일이에요' : ''}</p>` : ''}
           </section>
           ${r.records.length || r.firsts.length ? `<section class="card"><h2>기록</h2><div class="list">
-            ${r.records.map((x) => `<div class="item"><div><b>${nameOf(x.exId)}</b><small>${x.text}</small></div><span class="badge red">최고 기록</span></div>`).join('')}
+            ${r.records.map((x) => `<div class="item">${pic(x.exId)}<div class="grow"><b>${nameOf(x.exId)}</b><small>${x.text}</small></div><span class="badge red">최고 기록</span></div>`).join('')}
             ${r.firsts.length ? `<div class="item"><div><b>처음 기록한 운동 ${r.firsts.length}개</b><small>${r.firsts.map(nameOf).join(' · ')}. 다음부터 비교해 드려요</small></div></div>` : ''}</div></section>` : ''}
         </div>
         <div class="col">
-          ${up.length ? `<section class="card"><h2>다음에 올릴 운동</h2><div class="list">${up.map(({ e, rec }) => `<div class="item"><div><b>${nameOf(e.exId)}</b><small>${esc(rec.note)}</small></div><b class="up">${fmt1(rec.weight)}kg</b></div>`).join('')}</div></section>` : ''}
+          ${up.length ? `<section class="card"><h2>다음에 올릴 운동</h2><div class="list">${up.map(({ e, rec }) => `<div class="item">${pic(e.exId)}<div class="grow"><b>${nameOf(e.exId)}</b><small>${esc(rec.note)}</small></div><b class="up">${fmt1(rec.weight)}kg</b></div>`).join('')}</div></section>` : ''}
           <section class="card"><h2>오늘 쓴 근육</h2><p>${r.muscles.slice(0, 8).map((m) => `<span class="chip static">${MUSCLE_KO[m]}</span>`).join(' ')}</p>
             ${app.views.body ? `<${w.date === today() ? 'button data-act="body-today"' : 'a href="#/body/map"'} class="btn ghost block">근육 지도에서 보기</${w.date === today() ? 'button' : 'a'}>` : ''}</section>
           ${tg && w.date === today() ? `<section class="card"><h2>이제 먹을 차례</h2><p class="muted">${leftP > 0 ? `오늘 단백질이 <b>${leftP}g</b> 남았어요. 우유 한 컵에 8g, 달걀 하나에 6g쯤 돼요.` : '오늘 단백질 목표를 채웠어요. 잘 자는 것까지가 운동이에요.'}</p>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운동 목록 그림 만들기</title>
+<style>body{margin:0;background:#15161a;color:#fff;font:13px system-ui}#d{width:192px;height:192px;position:absolute;left:-400px}#s{display:flex;flex-wrap:wrap;gap:8px;padding:8px}#s figure{margin:0;text-align:center}#s img{display:block;background:#1d1e23;border-radius:12px}</style>
+<link rel="stylesheet" href="../css/demo.css">
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+</head><body><div id="d"></div><div id="s"></div>
+<script type="module">
+// 3D 시연에서 운동마다 한 장면을 뽑아 img/ex/<id>.webp 로 쓸 그림을 만듦 (배경 투명, 192px)
+import * as THREE from 'three';
+import { GuideView } from '../js/demo/guide-view.js';
+import { DEMOS } from '../js/demo/demos.js';
+import { SHOTS } from './thumbs.js';
+
+const SIZE = 192;
+window.IDS = Object.keys(DEMOS);
+// yaw: 보는 각도(0 정면, 90 마네킹의 왼쪽 옆), u: 0 시작 자세 ~ 1 힘쓰는 끝, pad: 몸 둘레 여백, up: 카메라 높이, part: 'upper' | 'lower' 만 크게, dx·dy: 옮기기
+window.shot = async (id, over = {}) => {
+  const { yaw = 40, u = 1, pad = 0.2, up = 0.16, dx = 0, dy = 0, part = '' } = { ...SHOTS[id], ...over };
+  const pl = new GuideView(document.getElementById('d'), DEMOS[id], { view: 'side' });
+  await pl.ready;
+  for (const m of [pl.mats.plate, pl.mats.plateRed]) Object.assign(m, { opacity: 1, transparent: false, depthWrite: true });
+  pl.renderer.setPixelRatio(4);
+  pl.renderer.toneMappingExposure = 1.15;
+  pl.renderer.setSize(SIZE, SIZE, false);
+  const rep = pl.beats.reps?.[0];
+  const t = rep ? rep.t0 + (rep.tm - rep.t0) * u : pl.total * 0.3;
+  pl.poseAt(t);
+  const { M, pts } = pl.mq;
+  // 몸의 끝점만 재서 정사각형 안에 몸이 꽉 차게
+  const ends = part === 'lower' ? [] : [[0, 0.2, 0.02], [0, 0.07, 0.11], [0, 0.07, -0.1]].map((p) => new THREE.Vector3(...p).applyMatrix4(M.head));
+  const joints = { upper: ['shH', 'elH', 'hand', 'hipH'], lower: ['hipH', 'knH', 'ft'] }[part] || ['shH', 'elH', 'hand', 'hipH', 'knH', 'ft'];
+  for (const s of ['L', 'R']) {
+    for (const n of joints) ends.push(new THREE.Vector3().setFromMatrixPosition(M[n + s]));
+    if (part !== 'upper') ends.push(pts[`toeTip${s}`].clone());
+  }
+  const a = (yaw * Math.PI) / 180;
+  const dir = new THREE.Vector3(Math.sin(a), up, Math.cos(a)).normalize();
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+  const top = new THREE.Vector3().crossVectors(dir, right);
+  const span = (ax) => { const v = ends.map((p) => p.dot(ax)); return [Math.min(...v), Math.max(...v)]; };
+  const [x0, x1] = span(right);
+  const [y0, y1] = span(top);
+  const size = Math.max(x1 - x0, y1 - y0) * (1 + pad) + 0.12;
+  const cam = pl.camera;
+  cam.fov = 16; cam.aspect = 1; cam.zoom = 1; cam.clearViewOffset(); cam.updateProjectionMatrix();
+  const dist = size / 2 / Math.tan((8 * Math.PI) / 180);
+  const mid = right.clone().multiplyScalar((x0 + x1) / 2 + dx * size).addScaledVector(top, (y0 + y1) / 2 + dy * size).addScaledVector(dir, ends.reduce((s, p) => s + p.dot(dir), 0) / ends.length);
+  cam.position.copy(mid).addScaledVector(dir, dist);
+  cam.lookAt(mid);
+  cam.updateMatrixWorld();
+  pl.render();
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(pl.renderer.domElement, 0, 0, SIZE, SIZE);
+  pl.dispose();
+  return c.toDataURL('image/webp', 0.74);
+};
+const q = new URLSearchParams(location.search);
+if (q.has('all')) for (const id of (q.get('ids') || window.IDS.join()).split(',')) {
+  const f = document.createElement('figure');
+  f.innerHTML = `<img width="96" height="96" src="${await window.shot(id)}"><figcaption>${id}</figcaption>`;
+  document.getElementById('s').append(f);
+}
+window.ready = true;
+</script></body></html>

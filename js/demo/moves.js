@@ -71,7 +71,7 @@ S('SHRUG', '팔은 펴고 어깨만 귀 쪽으로', 1.1, CAM.upper, [{ type: 'pa
 S('LOWER', '돌리지 말고 곧게, 끝까지 내리기', 1.8, CAM.back34, [line('shoulderL', 'shoulderR', 'NO ROLLING', [0, 0.16, 0])])));
 
 // ==================== 팔 ====================
-const curlArm = (space, u, f0, f1, extra) => (t) => { const a = mix(f0, f1, t) * DEG; return arm(space, u, [mix(u[0], 0.06, t), -cos(a), sin(a)], extra); };
+const curlArm = (space, u, f0, f1, extra, out = 0.06) => (t) => { const a = mix(f0, f1, t) * DEG; return arm(space, u, [mix(u[0], out, t), -cos(a), sin(a)], extra); };
 list.push(two({
   id: 'barbell-curl', title: 'BARBELL', subtitle: 'CURL',
   grip: { hand: 'bar', thumb: SUPINATED, exact: true }, prop: { type: 'barbell' }, base: { ...STAND, ...feet(0.13, 0.08, 0) },
@@ -95,7 +95,7 @@ list.push(two({
   gear: [{ type: 'seat', h: 0.398, root: RECLINE.root, pitch: -34, len: 0.86 }],
   base: { ...RECLINE, ...feet(0.2, 0.08, 0.5), ...knees([0.25, 1, 0.8]) },
   introCamera: cam([3.6, 1.7, 4.4], [0, 0.8, 0]),
-}, (u) => both(curlArm('hang', [0.3, -1, mix(-0.03, 0.03, u)], 10, 128, { thumb: norm(mixV([0.25, 0, 1], [1, 0, -0.3], Math.min(1, u * 1.6))) })(u)),
+}, (u) => both(curlArm('hang', [0.33, -1, mix(-0.03, 0.03, u)], 10, 128, { thumb: norm(mixV([0.25, 0, 1], [1, 0, -0.3], Math.min(1, u * 1.6))) }, 0.14)(u)),
 S('CURL', '팔꿈치만 굽히며 손바닥을 위로 돌리기', 1.5, cam([4.8, 1.5, 2.6], [0, 0.8, 0]), [trail('handL', 'ARC', [0, 0.05, 0.2]), dot('elbowL', 'ELBOW BACK', [0, -0.14, -0.2])], { ease: 'out', hold: 0.5 }),
 S('STRETCH', '맨 아래에서 이두를 충분히 늘리기', 2.6, cam([3.0, 1.7, 4.6], [0, 0.8, 0]), [dot('handL', 'FULL STRETCH', [0.1, -0.13, 0.1], { labelColor: 'red' })])));
 
@@ -191,8 +191,8 @@ list.push(two({
   id: 'push-up', title: 'PUSH-UP', subtitle: 'BASICS',
   grip: { hand: 'floor', at: 'wrist' }, base: { ...TOES, neck: [-8, 0, 0], head: [-6, 0, 0] }, introCamera: cam([4.7, 1.6, 3.6], [0, 0.4, 0]),
 }, (u) => ({
-  ...planked(mix(16.6, 1.6, u), [0, 0.2, -0.72]),
-  ...both(at('world', [0.29, 0.036, 0.62], [0.75, 0.25, -1], { hd: [-0.06, 0, 1], palm: [0, -1, 0] })),
+  ...planked(mix(17.4, 1.6, u), [0, 0.2, -0.72]),
+  ...both(at('world', [0.29, 0.036, 0.655], [0.75, 0.25, -1], { hd: [-0.06, 0, 1], palm: [0, -1, 0] })),
 }), S('LOWER', '머리부터 발뒤꿈치까지 일직선으로', 2.0, cam([5.6, 1.25, 1.6], [0, 0.4, 0]), [line('head', 'kneeL', 'ONE LINE', [0, 0.3, 0])], { hold: 0.3 }),
 S('PUSH', '바닥을 밀어내며, 팔꿈치는 45도', 1.3, cam([3.2, 2.4, 4.6], [0, 0.4, 0]), [dot('elbowL', '45°', [0.16, 0.1, 0], { labelColor: 'red' })], { ease: 'out' })));
 

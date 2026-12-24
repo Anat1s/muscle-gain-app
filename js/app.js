@@ -18,7 +18,7 @@ import { lineChart, barChart } from './charts.js';
 import { DEMOS } from './demo/demos.js';
 import { saveClip, loadClip, removeClip, clearClips } from './videos.js';
 import { TARGETS, MUSCLE_KO } from './demo/muscles.js';
-import { esc, fmt1, DOW, fmtDate, shortDate, I, header, progress, toast, confirmBox, restText, copyText } from './ui.js';
+import { esc, fmt1, DOW, fmtDate, shortDate, I, exPic, header, progress, toast, confirmBox, restText, copyText } from './ui.js';
 import {
   routineForDay, nextRoutine, workoutOn, lastSets, setsText, setsOf, shownRoutine, routineEntry, addedEntry, completeSet, remaining,
 } from './workout.js';
@@ -87,8 +87,8 @@ function routineList(s, todayId = null) {
   const groups = cats.map(([k, label]) => [label, list.filter((r) => (ROUTINE_CATS[r.cat] ? r.cat : 'full') === k)]).filter(([, l]) => l.length);
   return `<div class="chips scroll full">${[['all', '전체'], ...Object.entries(ROUTINE_CATS)].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
     ${groups.map(([label, l]) => `<section class="card"><h2>${label}</h2><div class="list">${l.map((r) => `<a class="item" href="#/routine/${r.id}">
-      <div><b>${esc(r.name)}</b><small>${r.items.length}개 운동 · ${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분${r.days.length ? ` · ${r.days.map((n) => DOW[n]).join('·')}` : ''}</small></div>
-      ${r.id === todayId ? '<span class="badge red">오늘</span>' : ''}</a>`).join('')}</div></section>`).join('') || '<p class="muted center">이 부위의 루틴이 없어요</p>'}`;
+      <div class="grow"><b>${esc(r.name)}${r.id === todayId ? ' <span class="badge red">오늘</span>' : r.days.length ? ` <span class="badge">${r.days.map((n) => DOW[n]).join('·')}</span>` : ''}</b><small>${r.items.length}개 운동 · ${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분</small></div>
+      <span class="pics">${r.items.slice(0, 3).map((i) => exPic(i.exId, true)).join('')}</span></a>`).join('')}</div></section>`).join('') || '<p class="muted center">이 부위의 루틴이 없어요</p>'}`;
 }
 
 // ---------- 화면들 ----------
@@ -119,8 +119,8 @@ views.home = () => {
     ${!profileReady(s.profile) ? `<a class="card cta" href="#/settings"><b>시작하기</b><span>나이·키·체중을 입력하면 증량 목표를 계산해요 →</span></a>` : app.trainerCard(s)}
     <section class="card">
       <div class="card-h"><h2>오늘 운동</h2><a href="#/routines" class="link">루틴 관리</a></div>
-      ${wo ? `<p class="muted">${esc(wo.name)} · ${done}/${all}세트 완료</p>${done < all || !all ? `<a class="btn red block" href="${wo.entries.length ? '#/play' : '#/workout'}">이어서 운동하기</a>` : `<a class="btn ghost block" href="#/done/${wo.id}">오늘 결과 보기</a>`}`
-    : r ? `<p class="big">${esc(r.name)}</p><p class="muted">${r.items.map((i) => esc(EX_BY_ID[i.exId]?.name)).join(' · ')}</p>
+      ${wo ? `<p class="muted">${esc(wo.name)} · ${done}/${all}세트 완료</p>${picRow(wo.entries)}${done < all || !all ? `<a class="btn red block" href="${wo.entries.length ? '#/play' : '#/workout'}">이어서 운동하기</a>` : `<a class="btn ghost block" href="#/done/${wo.id}">오늘 결과 보기</a>`}`
+    : r ? `<p class="big">${esc(r.name)}</p>${picRow(r.items)}<p class="muted">${r.items.map((i) => esc(EX_BY_ID[i.exId]?.name)).join(' · ')}</p>
           <button class="btn red block" data-act="start-routine" data-id="${r.id}">운동 시작</button>`
       : `<p class="muted">오늘은 쉬는 날이에요. 회복도 증량의 일부예요.</p>
           ${next ? `<button class="btn ghost block" data-act="start-routine" data-id="${next.id}">오늘 갈 수 있어요 · ${esc(next.name)} 시작</button>` : '<a class="btn ghost block" href="#/workout">그래도 운동 기록하기</a>'}`}
@@ -152,12 +152,14 @@ views.home = () => {
     <section>
       <div class="card-h pad"><h2>3D 동작 시연</h2><a href="#/library" class="link">전체 운동 →</a></div>
       <div class="hscroll">
-        ${demos.map((e) => `<a class="demo-chip" href="#/ex/${e.id}"><span class="ic">${I.cube}</span><b>${esc(e.name)}</b><small>${e.cat === 'grapple' ? '그래플러' : '헬스'}</small></a>`).join('')}
+        ${demos.map((e) => `<a class="demo-chip" href="#/ex/${e.id}">${exPic(e.id)}<b>${esc(e.name)}</b><small>${e.cat === 'grapple' ? '그래플러' : '헬스'}</small></a>`).join('')}
       </div>
     </section>
     </div>
   </main>`;
 };
+// 하는 운동을 그림으로 한 줄에
+const picRow = (items) => (items.length ? `<div class="pic-row">${items.slice(0, 8).map((i) => `<a href="#/ex/${i.exId}" aria-label="${esc(EX_BY_ID[i.exId]?.name || '')}">${exPic(i.exId)}</a>`).join('')}</div>` : '');
 // 정해 둔 요일이 실제로 가는 횟수보다 많으면 한 번에 맞춰 줌
 function fitCard(s) {
   const n = gymDays(s);
@@ -175,9 +177,9 @@ function libItems(s) {
   const list = EXERCISES.filter((e) => (libFilter.cat === 'all' || e.cat === libFilter.cat)
     && (libFilter.muscle === 'all' || e.muscles.includes(libFilter.muscle))
     && (!libFilter.q || (e.name + e.en).toLowerCase().includes(libFilter.q.toLowerCase())));
-  return list.map((e) => `<a class="item" href="#/ex/${e.id}">
-        <div><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${e.muscles.map((m) => MUSCLES[m]).join(', ')}</small></div>
-        <div class="badges">${e.demo ? '<span class="badge red">3D</span>' : ''}${s.videos[e.id] || s.clips[e.id] ? '<span class="badge">영상</span>' : ''}</div>
+  return list.map((e) => `<a class="item" href="#/ex/${e.id}">${exPic(e.id, true)}
+        <div class="grow"><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${e.muscles.map((m) => MUSCLES[m]).join(', ')}</small></div>
+        ${s.videos[e.id] || s.clips[e.id] ? '<span class="badge">영상</span>' : ''}
       </a>`).join('') || '<p class="muted center">조건에 맞는 운동이 없어요</p>';
 }
 views.library = () => {
@@ -300,7 +302,7 @@ views.workout = () => {
     const prev = lastSets(s, e.exId, wo.date);
     const target = e.target || (wo.routineId ? s.routines.find((x) => x.id === wo.routineId)?.items.find((i) => i.exId === e.exId) : null);
     return `<section class="card wo-ex">
-        <div class="card-h"><a href="#/ex/${e.exId}"><h2>${esc(ex?.name || e.exId)} ${ex?.demo ? '<span class="badge red">3D</span>' : ''}</h2></a>
+        <div class="card-h"><a class="ex-h" href="#/ex/${e.exId}">${ex ? exPic(e.exId) : ''}<h2>${esc(ex?.name || e.exId)}</h2></a>
           <button class="icon-btn small" data-act="ex-remove" data-ei="${ei}" aria-label="운동 삭제">${I.x}</button></div>
         ${target ? `<p class="muted">목표 ${esc(target.sets)}세트 × ${esc(target.reps)}${target.rest ? ` · 쉬는 시간 ${restText(target.rest)}` : ''}${target.weight ? ` · 추천 ${fmt1(target.weight)}kg` : ''}</p>` : ''}
         ${prev ? `<p class="muted">지난번: ${esc(setsText(prev, unit))}</p>` : ''}
@@ -366,14 +368,13 @@ views.routine = (id) => {
     <section class="card col">
       <h2>운동</h2>
       ${r.items.map((it, i) => `<div class="r-item">
+        <a class="r-pic" href="#/ex/${it.exId}" tabindex="-1" aria-hidden="true">${exPic(it.exId)}</a>
         <a class="r-name" href="#/ex/${it.exId}"><b>${esc(EX_BY_ID[it.exId]?.name)}</b>${it.rest ? `<small>쉬는 시간 ${restText(it.rest)}</small>` : ''}</a>
-        <input type="number" inputmode="numeric" min="1" data-bind="ritem" data-i="${i}" data-f="sets" value="${setsOf(s, it)}" aria-label="세트">
-        <span>×</span>
-        <input data-bind="ritem" data-i="${i}" data-f="reps" value="${esc(it.reps)}" aria-label="횟수">
         <div class="r-btns">
-          <button class="icon-btn small" data-act="ritem-move" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
-          <button class="icon-btn small" data-act="ritem-remove" data-i="${i}">${I.x}</button>
+          <button class="icon-btn small" data-act="ritem-move" data-i="${i}" data-d="-1" aria-label="위로 옮기기" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="icon-btn small" data-act="ritem-remove" data-i="${i}" aria-label="운동 빼기">${I.x}</button>
         </div>
+        <div class="r-sets"><input type="number" inputmode="numeric" min="1" data-bind="ritem" data-i="${i}" data-f="sets" value="${setsOf(s, it)}" aria-label="세트"><span>세트 ×</span><input data-bind="ritem" data-i="${i}" data-f="reps" value="${esc(it.reps)}" aria-label="횟수"></div>
       </div>`).join('')}
       <select data-bind="ritem-add"><option value="">+ 운동 추가…</option>
         ${['gym', 'grapple'].map((c) => `<optgroup label="${c === 'gym' ? '헬스' : '레슬링·주짓수'}">${EXERCISES.filter((x) => x.cat === c).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}

@@ -2,7 +2,7 @@
 import { load, update } from '../store.js';
 import { MUSCLE_KO } from '../demo/muscles.js';
 import { RANGES, FULL_SETS, mapCounts, mapLevels, leastUsed, exercisesFor, growth } from '../body-state.js';
-import { esc, fmt1, fmtDate, I, header, toast } from '../ui.js';
+import { esc, fmt1, fmtDate, I, exPic, header, toast } from '../ui.js';
 
 export function register(app) {
   const tabs = (app.bodyTabs = {}); // 이름 → {label, html(), mount(), keep(), leave()}
@@ -52,7 +52,7 @@ export function register(app) {
     const word = range === 'month' ? `일주일 평균 ${setsWord(n)}` : `${RANGES[range][0]} ${setsWord(n)}`;
     return `<section class="card picked"><div class="card-h"><h2>${MUSCLE_KO[picked]}</h2><button class="icon-btn small" data-act="body-unpick" aria-label="닫기">${I.x}</button></div>
         <p class="muted">${word}${last ? ` · 마지막으로 한 날 ${fmtDate(last)}` : ''}</p>
-        ${main.length || sub.length ? `<div class="list">${[...main.map((e) => [e, '주로 써요']), ...sub.map((e) => [e, '같이 써요'])].slice(0, 6).map(([e, t]) => `<a class="item" href="#/ex/${e.id}"><div><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${t}</small></div>${I.play}</a>`).join('')}</div>`
+        ${main.length || sub.length ? `<div class="list">${[...main.map((e) => [e, '주로 써요']), ...sub.map((e) => [e, '같이 써요'])].slice(0, 6).map(([e, t]) => `<a class="item" href="#/ex/${e.id}">${exPic(e.id)}<div class="grow"><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${t}</small></div>${I.play}</a>`).join('')}</div>`
     : '<p class="muted small">이 근육만 따로 하는 운동은 앱에 없어요. 걷기와 하체 운동에서 자연스럽게 쓰여요.</p>'}</section>`;
   }
   function mapSide() {

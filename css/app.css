@@ -73,6 +73,7 @@ svg { width: 22px; height: 22px; fill: currentColor; }
 .btn:active { filter: brightness(1.2); }
 
 input, select {
+  color: var(--text);
   width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px;
   background: #0f1013; border: 1px solid var(--line); outline: none;
 }
@@ -152,13 +153,25 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
 .hscroll { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 0 4px; scrollbar-width: none; }
 .hscroll::-webkit-scrollbar { display: none; }
 .demo-chip {
-  flex: none; scroll-snap-align: start; width: 132px; padding: 14px 12px; border-radius: 16px;
+  flex: none; scroll-snap-align: start; width: 132px; padding: 8px 8px 12px; border-radius: 16px;
   background: radial-gradient(ellipse at 50% 20%, #2a2b30, #131417); border: 1px solid rgba(255,255,255,.05);
   display: flex; flex-direction: column; gap: 4px;
 }
-.demo-chip .ic { color: var(--red2); }
-.demo-chip b { font-size: 14px; }
-.demo-chip small { color: var(--muted); font-size: 12px; }
+.demo-chip .ex-pic { width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 4px; background: none; }
+.demo-chip b { font-size: 14px; padding: 0 4px; line-height: 1.35; }
+.demo-chip small { color: var(--muted); font-size: 12px; padding: 0 4px; }
+
+/* 운동 그림 */
+.ex-pic { flex: none; display: block; width: 52px; height: 52px; border-radius: 12px; background: radial-gradient(ellipse at 50% 30%, #2c2d33, #17181c); }
+.item:has(> .ex-pic) { padding: 7px 4px; }
+.pic-row { display: flex; gap: 6px; margin: 10px 0; }
+.pic-row a { flex: 0 1 56px; min-width: 0; }
+.pic-row .ex-pic { width: 100%; height: auto; aspect-ratio: 1; }
+.pics { display: flex; flex: none; }
+.pics .ex-pic { width: 40px; height: 40px; border: 2px solid var(--card); border-radius: 50%; }
+.pics .ex-pic + .ex-pic { margin-left: -12px; }
+.ex-h { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 8px; }
+.ex-h h2 { margin: 0; }
 
 .demo-wrap { position: relative; }
 .targets { padding: 10px 16px 0; font-size: 13.5px; line-height: 1.5; }
@@ -219,10 +232,13 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
 .set.done .check { background: var(--red); border-color: var(--red); color: #fff; }
 .set.done input { border-color: rgba(227,38,46,.45); }
 
-.r-item { display: grid; grid-template-columns: 1fr 52px 10px 76px auto; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.r-item input { text-align: center; padding: 0 6px; min-height: 38px; }
-.r-name b { font-size: 14px; font-weight: 600; }
+.r-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.r-pic { grid-row: span 2; }
+.r-name b { display: block; font-size: 15px; font-weight: 600; }
 .r-btns { display: flex; }
+.r-sets { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.r-sets input { text-align: center; padding: 0 6px; min-height: 36px; width: 84px; }
+.r-sets input:first-child { width: 56px; }
 .r-item + select { margin-top: 10px; }
 
 .tabs { display: flex; gap: 4px; padding: 4px; background: #0f1013; border-radius: 12px; margin-bottom: 12px; }
@@ -271,7 +287,7 @@ input[type=range] { padding: 0; min-height: 30px; accent-color: var(--red); back
 .modal-card { background: var(--card); border-radius: 18px; padding: 20px; max-width: 340px; width: 100%; }
 .modal-card p { margin: 0 0 16px; }
 
-textarea { width: 100%; padding: 10px 12px; border-radius: 12px; background: #0f1013; border: 1px solid var(--line); color: inherit; font: inherit; font-size: 13px; outline: none; resize: vertical; }
+textarea { width: 100%; padding: 10px 12px; border-radius: 12px; background: #0f1013; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 13px; outline: none; resize: vertical; }
 textarea:focus { border-color: var(--red); }
 .r-name small { display: block; color: var(--muted); font-size: 12px; }
 .photo-btn { margin-top: 0; }

@@ -1,5 +1,6 @@
 /* 폴드를 펼친 화면·태블릿: 메뉴는 왼쪽, 내용은 두 칸 */
 .col { display: contents; }
+.card.col { display: block; }
 
 @media (min-width: 800px) {
   :root { --rail: 78px; }
@@ -18,7 +19,6 @@
   .page.wide2, .page.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .page > .full { grid-column: 1 / -1; min-width: 0; }
   .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-  .card.col { display: block; }
   .col.stick { position: sticky; top: calc(66px + var(--safe-t)); gap: 0; }
   .chips.scroll { flex-wrap: wrap; margin: 0; padding: 0; }
   .list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 0 22px; }
@@ -45,7 +45,7 @@
   .fphone { width: min(100%, 75vh - 170px); width: min(100%, 75dvh - 170px); }
   .fphone.flat { width: 100%; }
   .hscroll { flex-wrap: wrap; }
-  .demo-chip { flex: 1 1 130px; }
+  .demo-chip { flex: 1 1 108px; max-width: 170px; }
 
   .rest { left: auto; right: 18px; bottom: 18px; width: 390px; }
   .toast, .has-rest .toast { bottom: 30px; left: calc(50% + var(--rail) / 2); }

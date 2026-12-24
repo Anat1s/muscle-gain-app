@@ -43,6 +43,9 @@ export function header(title, { back = null, right = '' } = {}) {
     <div class="top-right">${right}</div>
   </header>`;
 }
+// 운동 그림: 3D 시연에서 뽑은 한 장면 (tools/thumbs.html 로 만듦)
+export const exPic = (id, lazy = false) => `<img class="ex-pic" src="./img/ex/${esc(id)}.webp" alt="" width="52" height="52"${lazy ? ' loading="lazy"' : ''}>`;
+
 export function progress(label, value, target, unit) {
   const pct = target ? Math.min(100, (value / target) * 100) : 0;
   return `<div class="prog">

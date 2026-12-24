@@ -71,7 +71,7 @@ export const CHECKS = {
   // ---------- 팔·어깨 ----------
   drift: { ghost: ['upper', 6], name: '팔꿈치 고정', text: '팔꿈치가 앞으로 나가요', cue: '팔꿈치 고정', fix: '팔꿈치를 옆구리에 붙인 채로 두고, 아래팔만 움직이세요.', part: ['upper'], view: 'side', run: (c) => diff(c.peak('armF', 'all', 1), c.mid('armF', 'rest'), c.lim('drift', [30, 46]), c) },
   sway: { ...swing, ghost: ['trunk', 0], name: '허리 반동', text: '허리를 젖히며 반동을 써요', cue: '허리 반동 빼고', run: (c) => { const a = c.range('trunk', 'all', [11, 18]); const b = c.never('trunk', 'all', -1, [-12, -20]); return !a || (b && b.level > a.level) ? b : a; } },
-  curlTop: { ghost: ['fore', 52], name: '올리는 높이', text: '덜 올렸어요', cue: '끝까지 올리고', fix: '손이 어깨 가까이 올 때까지 올린 다음 1초 멈추세요.', part: ['fore'], run: (c) => c.reach('elbow', 'work', -1, [77, 88]) },
+  curlTop: { ghost: ['fore', 52], name: '올리는 높이', text: '덜 올렸어요', cue: '끝까지 올리고', fix: '손이 어깨 가까이 올 때까지 올린 다음 1초 멈추세요.', part: ['fore'], run: (c) => c.reach('elbow', 'work', -1, c.lim('curl', [77, 88])) },
   elbowStill: { ghost: ['upperBack'], name: '팔꿈치 고정', text: '팔꿈치가 움직여요', cue: '팔꿈치 고정', fix: '위팔은 가만히 두고 팔꿈치만 접었다 펴세요.', part: ['upper'], view: 'side', run: (c) => c.range(c.lim('by', 'upperUp'), 'all', c.lim('still', [27, 42])) },
   triDeep: { ghost: ['fore', 78], name: '굽히는 깊이', text: '덜 굽혔어요', cue: '더 굽히고', fix: '팔꿈치가 직각보다 조금 더 접힐 때까지 천천히 내려 주세요.', part: ['fore'], run: (c) => c.reach('elbow', 'rest', -1, c.lim('tri', [98, 116])) },
   raiseLow: { ghost: ['raise'], name: '올리는 높이', text: '덜 올렸어요', cue: '어깨 높이까지', fix: '팔이 바닥과 나란해지는 어깨 높이까지 올려 주세요.', part: ['upper', 'fore'], view: 'front', run: (c) => c.reach('armOut', 'work', 1, [66, 50]) },
@@ -123,7 +123,7 @@ export const SPECS = {
   'db-curl': curl,
   'barbell-curl': { ...curl, flat: 'both' },
   'hammer-curl': curl,
-  'incline-curl': { ...curl, stand: false, checks: ['drift', 'curlTop', 'armOpen', 'fast'] },
+  'incline-curl': { ...curl, stand: false, drift: [44, 58], curl: [86, 97], checks: ['drift', 'curlTop', 'armOpen', 'fast'] }, // 등받이와 덤벨에 팔꿈치가 가려 덜 정확하게 재짐
   'triceps-extension': { view: 'side', flat: 'both', signal: ['elbow', 1], range: 35, lift: 1, checks: ['elbowStill', 'lockArm', 'triDeep', 'arch', 'fast'] },
   'skull-crusher': { view: 'side', flat: 'both', signal: ['elbow', 1], range: 35, lift: 1, checks: ['elbowStill', 'lockArm', 'triDeep', 'fast'] },
   'cable-pushdown': { view: 'side', flat: 'both', signal: ['elbow', 1], range: 30, lift: 1, by: 'armF', still: [24, 38], tri: [112, 128], checks: ['elbowStill', 'lockArm', 'triDeep', 'sway', 'fast'] },
