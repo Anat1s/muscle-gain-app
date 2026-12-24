@@ -23,6 +23,13 @@ async function download(url, onBytes) {
   return new Blob(parts);
 }
 
+// 압축 풀기. 서버가 이미 풀어서 보내는 경우도 있어서, 압축 파일 표시(1f 8b)가 있을 때만 풂
+async function unzip(blob) {
+  const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  if (a !== 0x1f || b !== 0x8b) return blob.arrayBuffer();
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
 let ready = null;
 let pose = null;
 export const poseLoaded = () => !!pose;
@@ -47,7 +54,7 @@ async function start(onProgress) {
     throw new Error(navigator.onLine === false ? '인터넷에 연결한 뒤 다시 눌러 주세요. 분석 파일은 처음 한 번만 받아요.' : `분석 파일을 받지 못했어요. 잠시 뒤 다시 해 주세요. (${e.message})`);
   }
   const [{ PoseLandmarker }, gz, model] = files;
-  const wasm = await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const wasm = await unzip(gz);
   const fileset = {
     wasmLoaderPath: new URL('vision_wasm_internal.js', DIR).href,
     wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })),
