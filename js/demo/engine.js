@@ -528,6 +528,18 @@ function fullPose(kf, base) {
   if (o.handR && !o.handR.pole) o.handR = { ...o.handR, pole: [-0.3, -0.2, -1] };
   return o;
 }
+// 두 시점 사이를 각도·거리·높이로 나눠 이음 (보는 점에서 잰 자리). 곧장 이으면 앞에서 뒤로 넘어갈 때 카메라가 몸을 뚫고 지나감
+function orbit(out, from, to, e) {
+  const a = from.pos.clone().sub(from.tgt);
+  const b = to.pos.clone().sub(to.tgt);
+  const start = Math.atan2(a.x, a.z);
+  const turn = Math.atan2(b.x, b.z) - start;
+  const ang = start + Math.atan2(Math.sin(turn), Math.cos(turn)) * e; // 가까운 쪽으로 돎
+  const mix = THREE.MathUtils.lerp;
+  const r = mix(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z), e);
+  return out.set(Math.sin(ang) * r, mix(a.y, b.y, e), Math.cos(ang) * r);
+}
+
 function samplePose(kfs, t) {
   if (t <= kfs[0].t) return kfs[0].pose;
   for (let i = 0; i < kfs.length - 1; i++) {
@@ -697,6 +709,7 @@ export class DemoPlayer {
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     if (this.demo.fit) this.fitCameras();
+    if (this.stepIndex >= -1) this.tick(0); // 멈춘 채 화면 크기가 바뀌어도 (폴드를 펼 때) 카메라와 이름표가 제자리에
     this.render();
   }
 
@@ -712,8 +725,11 @@ export class DemoPlayer {
       const pts = [];
       const names = st.focus && i >= 0 ? st.focus : all; // focus: 이 부위만 크게 보여 줌
       const n = i < 0 ? 1 : 7;
-      for (let k = 0; k < n; k++) {
-        this.mq.apply(samplePose(st.kfs, (k / Math.max(1, n - 1)) * st.kfs[st.kfs.length - 1].t));
+      // ahead: 바로 다음 동작이 빨라서 카메라가 못 따라가는 단계는 다음 동작까지 들어오게 미리 넓게 잡음
+      const runs = st.ahead && i >= 0 ? [st, this.steps[i + 1]] : [st];
+      for (let k = 0; k < n * runs.length; k++) {
+        const { kfs } = runs[Math.floor(k / n)];
+        this.mq.apply(samplePose(kfs, ((k % n) / Math.max(1, n - 1)) * kfs[kfs.length - 1].t));
         for (const m of names) pts.push(this.mq.pts[m].clone());
         if (this.demo.prop?.type === 'barbell' && names === all) {
           const elbow = this.demo.prop.hold === 'elbow';
@@ -829,11 +845,11 @@ export class DemoPlayer {
     this.props.update(this.mq);
     this.gear.forEach((g) => g.update?.(this.mq));
 
-    // 카메라: 부드럽게 이동 + 느린 드리프트
+    // 카메라: 인물 둘레를 돌며 부드럽게 이동 + 느린 드리프트
     this.camT = Math.min(1, this.camT + dt / 1.1);
     const e = EASE.inOut(this.camT);
-    this.camPos.lerpVectors(this.camFrom.pos, this.camTo.pos, e);
     this.camTgt.lerpVectors(this.camFrom.tgt, this.camTo.tgt, e);
+    orbit(this.camPos, this.camFrom, this.camTo, e).add(this.camTgt);
     const drift = Math.sin(this.time * 0.35) * this.camDrift;
     const p = this.camPos.clone().sub(this.camTgt).applyAxisAngle(UP, drift).add(this.camTgt);
     this.camera.position.copy(p);

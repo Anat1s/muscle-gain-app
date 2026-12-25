@@ -44,7 +44,8 @@ export function ghostOf(res, issue) {
   const { i, rep, v } = issue.worst;
   const [kind, arg] = issue.ghost || [];
   if (!kind) return null;
-  const { d, T, s, leg } = X;
+  const { d, T, s } = X;
+  const leg = X.legs[i];
   const f = frames[i];
   const at = (n, side = s) => f.lm[J[n + side]];
   const [sh, el, wr, hip, kn, an, he, toe] = [at('shoulder'), at('elbow'), at('wrist'), at('hip'), at('knee', leg), at('ankle', leg), at('heel', leg), at('toe', leg)];
@@ -86,6 +87,11 @@ export function ghostOf(res, issue) {
     long: () => { const q = toward(hip, an.v > 0.4 ? an : kn, -tr); return { lines: [[an.v > 0.4 ? an : kn, hip], [hip, q]], arrow: [sh, q] }; },
     bridge: () => { const q = onLine(sh, kn, hip.x); return { lines: [[sh, q], [q, kn]], arrow: [hip, q] }; },
     line: () => { const e = an.v > 0.4 ? an : kn; const q = onLine(sh, e, hip.x); return { lines: [[sh, q], [q, e]], arrow: [hip, q] }; },
+    // 파이크: 손과 발은 그대로 두고 엉덩이가 더 높이 있는 자리
+    hipHigh: () => { const q = P((sh.x + an.x) / 2 - d * T * 0.1, Math.min(sh.y, an.y) - T * 0.92); return { lines: [[sh, q], [q, an]], arrow: [hip, q] }; },
+    // 엉덩이를 어깨와 버티는 발(더 뒤에 있는 쪽)을 잇는 선까지
+    hipDown: () => { const e = Math.abs(l.an.x - sh.x) > Math.abs(r.an.x - sh.x) ? l.an : r.an; const q = onLine(sh, e, hip.x); return { lines: [[sh, q], [q, e]], arrow: [hip, q] }; },
+    armPlumb: () => { const q = P(wr.x, sh.y); return { lines: [[wr, q]], arrow: [sh, q] }; },
     hipBack: () => { const q = P(hip.x, X.M.hipY[start] * T); return { lines: [[sh, q]], arrow: [hip, q] }; },
     armOut: () => hand(reach(172)),
     armIn: () => hand(reach(arg)),
@@ -128,13 +134,15 @@ export function drawBody(ctx, f, to, { u = 1, found = [], issues = [], X = null,
   for (const w of found) for (const p of issues.find((x) => x.id === w.id)?.part || []) lv[p] = Math.max(lv[p] || 0, w.level);
   const side = X?.view === 'side';
   const near = X?.s;
+  // 런지: 지금 앞에 나간 다리만 칠함
+  const ahead = X?.legOnly && (X.d * (f.lm[J.ankleL].x - f.lm[J.ankleR].x) > 0 ? 'L' : 'R');
   for (const pass of [0, 1]) { // 카메라에서 먼 쪽을 먼저, 흐리게
     for (const [a, b] of BONES) {
       const [p, q] = [f.lm[J[a]], f.lm[J[b]]];
       const far = side && !(a.endsWith(near) || b.endsWith(near));
       if ((far ? 0 : 1) !== pass || Math.min(p.v, q.v) < 0.35) continue;
       const part = partOf(a, b);
-      const one = X && (part === 'thigh' || part === 'shin' || part === 'foot') ? X.legOnly : X?.armOnly;
+      const one = X && (part === 'thigh' || part === 'shin' || part === 'foot') ? ahead : X?.armOnly;
       const level = one && !a.endsWith(one) ? 0 : lv[part] || 0;
       ctx.globalAlpha = alpha * (far ? 0.4 : 1);
       line(ctx, to(p), to(q), level ? byLevel(level) : calm ? COLOR.white : COLOR.ok, (level ? 7 : 4.5) * u);

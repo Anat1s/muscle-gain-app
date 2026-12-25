@@ -1,5 +1,5 @@
 // 오프라인 캐시. 파일을 바꾸면 VERSION을 올려야 폰에 새 버전이 반영돼요.
-const VERSION = 'gainlab-v19';
+const VERSION = 'gainlab-v20';
 // 영상 분석 파일(약 13MB)은 처음 쓸 때 한 번만 받고, 앱 버전이 바뀌어도 지우지 않음. 그 파일을 바꿀 때만 숫자를 올림
 const POSE = 'gainlab-pose-1';
 const isPose = (path) => /\/(vendor\/mediapipe|models\/pose)/.test(path);
@@ -10,6 +10,7 @@ const EX_PICS = `
   push-up one-arm-row seated-row straight-arm-pulldown back-extension bulgarian-split-squat goblet-squat leg-extension leg-curl hip-thrust calf-raise
   hanging-leg-raise plank deadlift leg-press db-lunge zercher-squat bench-press incline-db-press dips barbell-row pull-up towel-pullup lat-pulldown
   triceps-extension plate-pinch farmers-carry neck-flexion neck-extension db-snatch db-thruster turkish-getup
+  bw-squat bw-lunge glute-bridge superman pike-push-up diamond-push-up hindu-push-up side-plank mountain-climber sprawl
 `.trim().split(/\s+/);
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
@@ -21,7 +22,7 @@ const ASSETS = [
   './js/pose/form.js', './js/pose/form-rules.js', './js/pose/form-view.js', './js/pose/form-live.js', './js/pose/back.js', './js/pose/replay.js', './js/pose/sync.js',
   './js/data/exercises.js', './js/data/foods.js', './js/data/mealplan.js', './js/data/recommend.js', './js/data/routines.js',
   './js/demo/engine.js', './js/demo/demos.js', './js/demo/mannequin.js', './js/demo/body-viewer.js', './js/demo/guide-view.js',
-  './js/demo/moves.js', './js/demo/moves2.js', './js/demo/pose-kit.js', './js/demo/gear.js', './js/demo/muscles.js',
+  './js/demo/moves.js', './js/demo/moves2.js', './js/demo/moves3.js', './js/demo/pose-kit.js', './js/demo/gear.js', './js/demo/muscles.js',
   './models/mannequin.glb', './models/muscles.bin', './models/slim.bin',
   './vendor/three/three.module.js', './vendor/three/three.core.js', './vendor/three/addons/RoomEnvironment.js',
   './icons/icon-192.png', './icons/icon-512.png',

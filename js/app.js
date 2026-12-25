@@ -82,10 +82,11 @@ function recCard(exId) {
 let routineCat = 'all';
 function routineList(s, todayId = null) {
   const list = s.routines.filter((r) => routineCat === 'all' || r.cat === routineCat);
-  // 일주일에 1~2번이면 전신 루틴을 맨 위로
-  const cats = Object.entries(ROUTINE_CATS).sort(([a], [b]) => (gymDays(s) <= 2 ? (b === 'full') - (a === 'full') : 0));
+  // 일주일에 1~2번이면 전신 루틴과 집에서 하는 맨몸 루틴을 맨 위로
+  const rank = (k) => (gymDays(s) > 2 ? 0 : k === 'full' ? -2 : k === 'bodyweight' ? -1 : 0);
+  const cats = Object.entries(ROUTINE_CATS).sort(([a], [b]) => rank(a) - rank(b));
   const groups = cats.map(([k, label]) => [label, list.filter((r) => (ROUTINE_CATS[r.cat] ? r.cat : 'full') === k)]).filter(([, l]) => l.length);
-  return `<div class="chips scroll full">${[['all', '전체'], ...Object.entries(ROUTINE_CATS)].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
+  return `<div class="chips scroll full">${[['all', '전체'], ...cats].map(([k, v]) => `<button class="chip ${routineCat === k ? 'on' : ''}" data-act="routine-cat" data-v="${k}">${v}</button>`).join('')}</div>
     ${groups.map(([label, l]) => `<section class="card"><h2>${label}</h2><div class="list">${l.map((r) => `<a class="item" href="#/routine/${r.id}">
       <div class="grow"><b>${esc(r.name)}${r.id === todayId ? ' <span class="badge red">오늘</span>' : r.days.length ? ` <span class="badge">${r.days.map((n) => DOW[n]).join('·')}</span>` : ''}</b><small>${r.items.length}개 운동 · ${routineSets(shownRoutine(s, r))}세트 · 약 ${routineMinutes(shownRoutine(s, r))}분</small></div>
       <span class="pics">${r.items.slice(0, 3).map((i) => exPic(i.exId, true)).join('')}</span></a>`).join('')}</div></section>`).join('') || '<p class="muted center">이 부위의 루틴이 없어요</p>'}`;
@@ -176,7 +177,7 @@ let libFilter = { cat: 'all', muscle: 'all', q: '' };
 function libItems(s) {
   const list = EXERCISES.filter((e) => (libFilter.cat === 'all' || e.cat === libFilter.cat)
     && (libFilter.muscle === 'all' || e.muscles.includes(libFilter.muscle))
-    && (!libFilter.q || (e.name + e.en).toLowerCase().includes(libFilter.q.toLowerCase())));
+    && (!libFilter.q || `${e.name} ${e.en} ${e.equip}`.toLowerCase().includes(libFilter.q.toLowerCase())));
   return list.map((e) => `<a class="item" href="#/ex/${e.id}">${exPic(e.id, true)}
         <div class="grow"><b>${esc(e.name)}</b><small>${esc(e.equip)} · ${e.muscles.map((m) => MUSCLES[m]).join(', ')}</small></div>
         ${s.videos[e.id] || s.clips[e.id] ? '<span class="badge">영상</span>' : ''}
@@ -187,7 +188,7 @@ views.library = () => {
   const chip = (k, v, label) => `<button class="chip ${libFilter[k] === v ? 'on' : ''}" data-act="filter" data-k="${k}" data-v="${v}">${label}</button>`;
   return `${header('운동')}
   <main class="page full-w">
-    <a class="card cta" href="#/routines"><b>부위별 루틴</b><span>어깨 · 팔 · 가슴 · 등 · 하체 · 전신 →</span></a>
+    <a class="card cta" href="#/routines"><b>루틴</b><span>어깨 · 팔 · 가슴 · 등 · 하체 · 전신 · 맨몸 →</span></a>
     <input class="search" data-bind="lib-q" placeholder="운동 검색" value="${esc(libFilter.q)}">
     <div class="chips">${chip('cat', 'all', '전체')}${chip('cat', 'gym', '헬스')}${chip('cat', 'grapple', '레슬링·주짓수')}</div>
     <div class="chips scroll">${chip('muscle', 'all', '모든 부위')}${Object.entries(MUSCLES).map(([k, v]) => chip('muscle', k, v)).join('')}</div>

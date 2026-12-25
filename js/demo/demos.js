@@ -2,11 +2,12 @@
 // 좌표: 미터, Y 위, 마네킹은 +Z(카메라 쪽)를 바라봄, 마네킹의 왼쪽 = +X
 // 손 위치 space: 'chest'(가슴 기준) | 'hang'(어깨 기준 오프셋) | 'world'
 // grip: 손 모양(hand)과 엄지 방향(thumb, 왼손 기준 · 가슴 좌표) — 바를 쥐면 엄지가 바 방향
-// 나머지 48개는 moves.js(29개), moves2.js(19개) 에 있음
+// 나머지 58개는 moves.js(29개), moves2.js(19개), moves3.js(맨몸 10개) 에 있음
 // 각 step: title(영문 제목), sub(한글 큐), tag(선택), camera, keys(키프레임), markers(표시)
 
 import { MOVES } from './moves.js';
 import { MOVES2 } from './moves2.js';
+import { MOVES3 } from './moves3.js';
 
 const mirror = (p) => [-p[0], p[1], p[2]];
 const hands = (space, pL, poleL) => ({
@@ -338,5 +339,5 @@ const curl = {
   ],
 };
 
-export const DEMOS = Object.fromEntries([squat, rdl, press, halo, steering, curl, ...MOVES, ...MOVES2].map((d) => [d.id, d]));
+export const DEMOS = Object.fromEntries([squat, rdl, press, halo, steering, curl, ...MOVES, ...MOVES2, ...MOVES3].map((d) => [d.id, d]));
 

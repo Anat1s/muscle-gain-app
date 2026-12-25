@@ -26,7 +26,8 @@ export function lastSets(state, exId, beforeDate) {
   return wo.entries.find((e) => e.exId === exId).sets.filter((s) => s.done);
 }
 export function setsText(sets, unit) {
-  return sets.map((s) => (unit === 'sec' ? `${s.w ? s.w + 'kg×' : ''}${s.r}초` : `${s.w || 0}×${s.r}`)).join(', ');
+  // 무게가 있으면 60×8, 맨몸이면 15회
+  return sets.map((s) => (unit === 'sec' ? `${s.w ? s.w + 'kg×' : ''}${s.r}초` : Number(s.w) ? `${s.w}×${s.r}` : `${s.r}회`)).join(', ');
 }
 export function newEntry(exId, n = 3) {
   return { exId, sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) };

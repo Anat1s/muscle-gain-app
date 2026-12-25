@@ -1,15 +1,11 @@
 // 기본 헬스·그래플러 운동 시연 19개 (만드는 방법은 moves.js 와 같음)
 import {
   DEG, mix, mixV, norm, add, mul, rotX, sweep, arm, both, flip, at, feet, knees, yaws, pitches, cam, CAM, trail, dot, core, line, two, S,
-  PRONATED, FORWARD, STAND, sin, cos, fk, chain, mixPose, raisedShoulder,
+  PRONATED, FORWARD, STAND, sin, cos, fk, chain, mixPose, raisedShoulder, smooth, tiptoe,
 } from './pose-kit.js';
 import { LIE, FLAT } from './moves.js';
 
 const list = [];
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-// 앞꿈치를 바닥에 붙인 채 뒤꿈치를 p도 든 발목 위치 (z = 발을 다 붙였을 때의 발목)
-const tiptoe = (x, z, p) => { const a = add([x, 0, z + 0.13], mul(rotX([0, -0.08, 0.13], p), -1)); a[1] += Math.max(0, 0.06 * sin(p * DEG) - 0.015 * cos(p * DEG)); return a; };
 
 // ==================== 하체 ====================
 // 데드리프트: 팔을 편 채 바가 수직으로 올라가고, 어깨 위치에서 몸통을 거꾸로 계산

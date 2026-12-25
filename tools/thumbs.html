@@ -14,9 +14,9 @@ import { SHOTS } from './thumbs.js';
 
 const SIZE = 192;
 window.IDS = Object.keys(DEMOS);
-// yaw: 보는 각도(0 정면, 90 마네킹의 왼쪽 옆), u: 0 시작 자세 ~ 1 힘쓰는 끝, pad: 몸 둘레 여백, up: 카메라 높이, part: 'upper' | 'lower' 만 크게, dx·dy: 옮기기
+// yaw: 보는 각도(0 정면, 90 마네킹의 왼쪽 옆), u: 0 시작 자세 ~ 1 힘쓰는 끝, at: 횟수를 세지 않는 운동은 전체 시간 중 어디(0~1), pad: 몸 둘레 여백, up: 카메라 높이, part: 'upper' | 'lower' 만 크게, dx·dy: 옮기기
 window.shot = async (id, over = {}) => {
-  const { yaw = 40, u = 1, pad = 0.2, up = 0.16, dx = 0, dy = 0, part = '' } = { ...SHOTS[id], ...over };
+  const { yaw = 40, u = 1, at = 0.3, pad = 0.2, up = 0.16, dx = 0, dy = 0, part = '' } = { ...SHOTS[id], ...over };
   const pl = new GuideView(document.getElementById('d'), DEMOS[id], { view: 'side' });
   await pl.ready;
   for (const m of [pl.mats.plate, pl.mats.plateRed]) Object.assign(m, { opacity: 1, transparent: false, depthWrite: true });
@@ -24,7 +24,7 @@ window.shot = async (id, over = {}) => {
   pl.renderer.toneMappingExposure = 1.15;
   pl.renderer.setSize(SIZE, SIZE, false);
   const rep = pl.beats.reps?.[0];
-  const t = rep ? rep.t0 + (rep.tm - rep.t0) * u : pl.total * 0.3;
+  const t = rep ? rep.t0 + (rep.tm - rep.t0) * u : pl.total * at;
   pl.poseAt(t);
   const { M, pts } = pl.mq;
   // 몸의 끝점만 재서 정사각형 안에 몸이 꽉 차게

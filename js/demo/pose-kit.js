@@ -50,6 +50,11 @@ export const knees = (p) => ({ kneePoleL: p, kneePoleR: mirror(p) });
 export const yaws = (a) => ({ footYawL: a, footYawR: -a });
 export const pitches = (a) => ({ footPitchL: a, footPitchR: a });
 
+export const clamp01 = (x) => Math.min(1, Math.max(0, x));
+export const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+// 앞꿈치를 바닥에 붙인 채 뒤꿈치를 p도 든 발목 위치 (z = 발을 다 붙였을 때의 발목)
+export const tiptoe = (x, z, p) => { const a = add([x, 0, z + 0.13], mul(rotX([0, -0.08, 0.13], p), -1)); a[1] += Math.max(0, 0.06 * sin(p * DEG) - 0.015 * cos(p * DEG)); return a; };
+
 // ---------- 카메라 ----------
 export const cam = (pos, target) => ({ pos, target });
 export const CAM = {
@@ -109,8 +114,8 @@ export function fk(pose) {
   const on = (n, v) => add(n.p, mv(n.R, v)); // 관절 기준 좌표 → 세계 좌표
   return { pelvis, chest, head, on, hipL: hips[0], hipR: hips[1], shL: sh[0], shR: sh[1] };
 }
-// 팔을 world 방향 dir 로 뻗었을 때 쇄골이 돌아 올라간 왼쪽 어깨 위치 (mannequin.js clavicle 과 같은 계산)
-export function raisedShoulder(f, dir) {
+// 팔을 world 방향 dir 로 뻗었을 때 쇄골이 돌아 올라간 어깨 위치 (mannequin.js clavicle 과 같은 계산). k: 1 왼쪽, -1 오른쪽
+export function raisedShoulder(f, dir, k = 1) {
   const { p, R } = f.chest;
   const u = [0, 1, 2].map((j) => R[0][j] * dir[0] + R[1][j] * dir[1] + R[2][j] * dir[2]);
   const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -118,7 +123,7 @@ export function raisedShoulder(f, dir) {
   const [up, fwd] = [31 * step(40, 165, elev) * DEG, -14 * Math.min(1, Math.max(-0.6, u[2])) * step(20, 85, elev) * DEG];
   const [x, y, z] = [0.18, -0.03, -0.03]; // 쇄골 안쪽 끝 → 어깨
   const [a, b] = [x * cos(fwd) + z * sin(fwd), -x * sin(fwd) + z * cos(fwd)];
-  return add(p, mv(R, [0.02 + a * cos(up) - y * sin(up), 0.18 + a * sin(up) + y * cos(up), 0.03 + b]));
+  return add(p, mv(R, [k * (0.02 + a * cos(up) - y * sin(up)), 0.18 + a * sin(up) + y * cos(up), 0.03 + b]));
 }
 // 여러 자세를 차례로 지나는 키프레임. poses: [[시간, 자세], ...], make(자세) 로 손 위치 등을 마저 계산
 const mixAny = (a, b, t) => {

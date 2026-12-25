@@ -208,10 +208,13 @@ export function workoutSummary(state, wo) {
   const doneOf = (w, exId) => w.entries.filter((e) => !exId || e.exId === exId).flatMap((e) => e.sets.filter((s) => s.done).map((s) => ({ ...s, exId: e.exId })));
   const isSec = (id) => EX_BY_ID[id]?.unit === 'sec';
   const volumeOf = (w) => doneOf(w).reduce((t, s) => t + (isSec(s.exId) ? 0 : setVolume(s)), 0);
+  const repsOf = (w) => doneOf(w).reduce((t, s) => t + (isSec(s.exId) ? 0 : Number(s.r) || 0), 0);
   const past = state.workouts.filter((w) => w.id !== wo.id && w.date <= wo.date);
   const last = wo.routineId
     ? past.filter((w) => w.routineId === wo.routineId && doneOf(w).length).sort((a, b) => b.date.localeCompare(a.date))[0] || null : null;
   const volume = volumeOf(wo);
+  const reps = repsOf(wo);
+  const grow = (now, before) => (last && before(last) ? ((now - before(last)) / before(last)) * 100 : null);
   const records = [];
   const firsts = [];
   for (const exId of new Set(wo.entries.map((e) => e.exId))) {
@@ -230,8 +233,9 @@ export function workoutSummary(state, wo) {
   const counts = {};
   addDetail(counts, wo);
   return {
-    sets: doneOf(wo).length, volume, records, firsts, last,
-    volumeDiff: last && volumeOf(last) ? ((volume - volumeOf(last)) / volumeOf(last)) * 100 : null,
+    sets: doneOf(wo).length, volume, reps, records, firsts, last,
+    volumeDiff: grow(volume, volumeOf),
+    repsDiff: grow(reps, repsOf), // 맨몸 운동만 한 날은 무게 대신 횟수로 비교
     minutes: wo.startedAt && wo.endedAt > wo.startedAt ? Math.round((wo.endedAt - wo.startedAt) / 60000) : null,
     muscles: Object.keys(counts).sort((a, b) => counts[b] - counts[a]), counts,
   };

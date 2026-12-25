@@ -3,7 +3,7 @@
 // 루틴을 새로 추가하면 store.js 의 VERSION 을 올려야 기존 사용자에게도 들어감
 
 export const ROUTINE_CATS = {
-  shoulders: '어깨', arms: '팔', chest: '가슴', back: '등', legs: '하체', full: '전신',
+  shoulders: '어깨', arms: '팔', chest: '가슴', back: '등', legs: '하체', full: '전신', bodyweight: '맨몸',
 };
 
 const x = (exId, sets, reps, rest) => ({ exId, sets, reps, rest });
@@ -148,6 +148,35 @@ export const DEFAULT_ROUTINES = [
     items: [
       x('zercher-squat', 4, '6', 150), x('db-snatch', 4, '각 5', 120), x('turkish-getup', 3, '각 2', 90),
       x('dips', 3, '8-12', 90), x('towel-pullup', 3, '최대', 120),
+    ],
+  },
+  // ---------- 맨몸 (집에서, 기구와 철봉 없이) ----------
+  {
+    id: 'r-bw-full', cat: 'bodyweight', name: '맨몸 전신', days: [],
+    note: '헬스장에 못 가는 날 집에서 온몸을 한 번에. 기구가 하나도 필요 없어요.',
+    items: [
+      x('bw-squat', 3, '15-20', 60), x('push-up', 3, '최대', 60), x('glute-bridge', 3, '15-20', 45), x('superman', 3, '12-15', 45), x('plank', 3, '30초', 45),
+    ],
+  },
+  {
+    id: 'r-bw-upper', cat: 'bodyweight', name: '맨몸 상체', days: [],
+    note: '푸시업 세 가지로 가슴, 어깨, 팔 뒤쪽을 나눠서 써요. 힘들면 무릎을 대고 해도 돼요.',
+    items: [
+      x('push-up', 3, '최대', 60), x('pike-push-up', 3, '6-12', 60), x('diamond-push-up', 3, '6-12', 60), x('superman', 3, '12-15', 45), x('side-plank', 2, '좌우 20초', 30),
+    ],
+  },
+  {
+    id: 'r-bw-lower', cat: 'bodyweight', name: '맨몸 하체·코어', days: [],
+    note: '다리와 배 위주예요. 쉬워지면 내려갈 때 3초씩 세거나 책가방을 메고 해요.',
+    items: [
+      x('bw-squat', 3, '15-20', 60), x('bw-lunge', 3, '각 10', 60), x('glute-bridge', 3, '15-20', 45), x('mountain-climber', 3, '30초', 45), x('side-plank', 2, '좌우 20초', 30),
+    ],
+  },
+  {
+    id: 'r-bw-grap', cat: 'bodyweight', name: '맨몸 그래플러', days: [],
+    note: '레슬링 선수들이 맨몸으로 하는 동작이에요. 숨이 차면 쉬는 시간을 늘려도 돼요.',
+    items: [
+      x('sprawl', 3, '8-12', 60), x('hindu-push-up', 3, '8-12', 60), x('bw-lunge', 3, '각 10', 60), x('glute-bridge', 3, '15-20', 45), x('plank', 3, '40초', 45),
     ],
   },
 ];

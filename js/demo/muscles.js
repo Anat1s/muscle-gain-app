@@ -74,6 +74,17 @@ const T = {
   'db-snatch': ['glutes hams sideDelt frontDelt', 'quads traps lowback'],
   'turkish-getup': ['frontDelt sideDelt abs obliques', 'glutes quads triceps'],
   'db-thruster': ['quads glutes frontDelt sideDelt', 'triceps abs'],
+  // 맨몸
+  'bw-squat': ['quads glutes', 'hams adductors'],
+  'bw-lunge': ['quads glutes', 'hams adductors gluteMed'],
+  'glute-bridge': ['glutes', 'hams lowback'],
+  superman: ['lowback glutes', 'midback rearDelt hams'],
+  'pike-push-up': ['frontDelt sideDelt', 'triceps upperChest traps'],
+  'diamond-push-up': ['triceps', 'chest frontDelt'],
+  'hindu-push-up': ['chest frontDelt triceps', 'upperChest abs lowback'],
+  'side-plank': ['obliques', 'gluteMed abs'],
+  'mountain-climber': ['abs', 'obliques quads frontDelt'],
+  sprawl: ['quads abs', 'glutes chest frontDelt triceps'],
 };
 export const TARGETS = Object.fromEntries(Object.entries(T).map(([id, [main, sub]]) => {
   const list = (s) => (s ? s.split(' ') : []);

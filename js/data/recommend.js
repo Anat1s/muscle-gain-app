@@ -33,6 +33,20 @@ const NOTES = {
   'pull-up': '맨몸으로. 어려우면 랫풀다운으로 먼저 힘을 키우세요',
   'towel-pullup': '맨몸으로. 어려우면 풀업부터 하세요',
   dips: '맨몸으로. 어깨가 아프면 벤치프레스로 바꾸세요',
+  'push-up': '어려우면 무릎을 대고, 쉬워지면 발을 의자에 올려요',
+};
+// 집에서 하는 맨몸 운동: [처음 횟수, 쉬는 시간(초), 쉽게·어렵게 하는 법]
+const HOME = {
+  'bw-squat': ['15-20', 60, '20번이 쉬워지면 내려갈 때 3초씩 세거나 책가방을 메고 해요'],
+  'bw-lunge': ['각 10-12', 60, '휘청거리면 벽을 짚고, 쉬워지면 책가방을 메고 해요'],
+  'glute-bridge': ['15-20', 45, '쉬워지면 한 발을 들고 한쪽씩 해요'],
+  superman: ['12-15', 45, '위에서 1~2초 멈춰요. 허리가 아프면 낮게 들거나 쉬어요'],
+  'pike-push-up': ['6-12', 60, '어려우면 무릎을 살짝 굽히고, 쉬워지면 발을 의자에 올려요'],
+  'diamond-push-up': ['6-12', 60, '어려우면 무릎을 대거나 손을 조금 벌려요'],
+  'hindu-push-up': ['8-12', 60, '천천히 이어서 해요. 허리가 아프면 일반 푸시업으로 바꿔요'],
+  'side-plank': ['좌우 20-30초', 30, '어려우면 아래쪽 무릎을 바닥에 대요'],
+  'mountain-climber': ['20-40초', 45, '빠르기보다 무릎을 끝까지 당겨요. 배에 힘이 풀리면 멈춰요'],
+  sprawl: ['8-12', 60, '숨이 차면 횟수를 줄여요. 층간 소음이 걱정되면 발을 한 발씩 빼요'],
 };
 
 export const gymDays = (s) => s.profile.gymDays || 2;
@@ -43,6 +57,7 @@ const isNeck = (id) => id.startsWith('neck-');
 export const recSets = (state, exId) => (isNeck(exId) ? 2 : BIG.has(exId) && gymDays(state) <= 2 ? 4 : 3);
 
 function defaultReps(e) {
+  if (HOME[e.id]) return HOME[e.id][0];
   if (e.unit === 'sec') return '20-40초';
   if (isNeck(e.id)) return '12-15';
   if (e.id === 'db-snatch' || e.id === 'turkish-getup') return '3-5';
@@ -76,7 +91,7 @@ export function recommend(state, exId, reps) {
   const w = currentWeight(state);
   if (!e || !profileReady(state.profile) || !w) return null;
   const sec = e.unit === 'sec';
-  const rec = { sets: recSets(state, exId), reps: String(reps || defaultReps(e)), rest: BIG.has(exId) ? 150 : 75, weight: null, note: '' };
+  const rec = { sets: recSets(state, exId), reps: String(reps || defaultReps(e)), rest: HOME[exId]?.[1] || (BIG.has(exId) ? 150 : 75), weight: null, note: '' };
 
   const bar = BAR[exId];
   const db = DUMBBELL[exId];
@@ -97,7 +112,7 @@ export function recommend(state, exId, reps) {
     const kind = bar ? (bar[1] === 10 ? 'EZ바 무게 포함' : '바 20kg 포함') : ONE_DUMBBELL.has(exId) ? '덤벨 1개' : '덤벨 한쪽 무게';
     rec.note = `처음 시작 기준 (${kind}). 빈 바나 가벼운 무게로 자세부터 확인하세요`;
   } else {
-    rec.note = NOTES[exId] || (BODY.has(exId) ? '맨몸으로. 다 채우기 쉬워지면 무게를 더해요' : '여유 있게 채울 수 있는 가벼운 무게부터 올려 보세요');
+    rec.note = HOME[exId]?.[2] || NOTES[exId] || (BODY.has(exId) ? '맨몸으로. 다 채우기 쉬워지면 무게를 더해요' : '여유 있게 채울 수 있는 가벼운 무게부터 올려 보세요');
   }
   return rec;
 }

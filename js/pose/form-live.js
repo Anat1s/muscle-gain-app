@@ -2,7 +2,7 @@
 import { J } from './joints.js';
 import { analyzeForm, specOf } from './form.js';
 import { frameAt } from './form-view.js';
-import { CHECKS } from './form-rules.js';
+import { CHECKS, wordsOf } from './form-rules.js';
 
 const ONES = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
 const TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
@@ -125,10 +125,10 @@ export class LiveCoach {
     this.found = found;
     // 같은 말은 두 번에 한 번만. 고친 뒤 처음에는 칭찬
     const id = found.find((x) => !(this.cued[x.id] > this.count - 2))?.id;
-    this.cue = found.length ? CHECKS[found[0].id].cue : '';
+    this.cue = found.length ? wordsOf(this.exId, found[0].id).cue : '';
     if (id) this.cued[id] = this.count;
     const fixed = !found.length && this.talk && this.count - this.talk <= 2;
-    out.say = `${koNum(this.count)}${id ? `. ${CHECKS[id].cue}` : fixed ? '. 좋아요' : ''}`;
+    out.say = `${koNum(this.count)}${id ? `. ${wordsOf(this.exId, id).cue}` : fixed ? '. 좋아요' : ''}`;
     if (fixed) this.talk = 0;
     if (id) this.talk = this.count;
     out.rep = fresh.at(-1);
@@ -145,7 +145,7 @@ export class LiveCoach {
     const now = found.find((x) => x.dir * res.X.M[x.k].at(-1) > x.dir * x.warn);
     this.level = now?.level || 0;
     this.found = now ? [now] : [];
-    this.cue = now ? CHECKS[now.id].cue : '';
+    this.cue = now ? wordsOf(this.exId, now.id).cue : '';
     if (now && t - this.talk > 5) { this.talk = t; out.say = this.cue; } else if (sec >= 10 && Math.floor(sec / 10) > Math.floor(this.count / 10)) out.say = `${Math.floor(sec / 10) * 10}초`;
     this.count = Math.max(this.count, sec);
   }

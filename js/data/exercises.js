@@ -236,6 +236,47 @@ export const EXERCISES = [
     muscles: ['core'], unit: 'sec', demo: 'plank',
     cues: ['팔꿈치는 어깨 바로 아래', '엉덩이를 조이고 몸을 일직선으로', '시간(초)으로 기록'],
   },
+  // ---------- 맨몸 (집에서) ----------
+  {
+    id: 'bw-squat', name: '맨몸 스쿼트', en: 'Bodyweight Squat', cat: 'gym', equip: '맨몸',
+    muscles: ['legs', 'posterior'], demo: 'bw-squat',
+    cues: ['발은 어깨너비, 발끝은 살짝 바깥으로', '의자에 앉듯 엉덩이를 뒤로 빼며 앉기', '무릎은 발끝 방향, 뒤꿈치는 바닥에 붙이기'],
+  },
+  {
+    id: 'bw-lunge', name: '맨몸 런지', en: 'Bodyweight Lunge', cat: 'gym', equip: '맨몸',
+    muscles: ['legs', 'posterior'], demo: 'bw-lunge',
+    cues: ['한 발을 뒤로 크게 빼며 그대로 앉기', '앞무릎은 발목 위, 뒷무릎은 바닥에 닿기 직전까지', '앞발 뒤꿈치로 밀어 돌아오기. 좌우 번갈아'],
+  },
+  {
+    id: 'glute-bridge', name: '힙 브릿지', en: 'Glute Bridge', cat: 'gym', equip: '맨몸',
+    muscles: ['posterior', 'core'], demo: 'glute-bridge',
+    cues: ['누워서 무릎을 세우고 발은 엉덩이 가까이', '뒤꿈치로 밀어 어깨부터 무릎까지 일직선', '위에서 엉덩이를 조이며 1초. 허리는 꺾지 않기'],
+  },
+  {
+    id: 'superman', name: '슈퍼맨', en: 'Superman Hold', cat: 'gym', equip: '맨몸',
+    muscles: ['back', 'posterior'], demo: 'superman',
+    cues: ['엎드려서 팔을 앞으로 뻗기', '팔·가슴·다리를 같이 들고 1~2초 멈추기', '고개는 들지 말고 바닥 보기. 허리가 아프면 낮게'],
+  },
+  {
+    id: 'pike-push-up', name: '파이크 푸시업', en: 'Pike Push-up', cat: 'gym', equip: '맨몸',
+    muscles: ['shoulders', 'arms'], demo: 'pike-push-up',
+    cues: ['푸시업 자세에서 엉덩이를 높이 들어 ㅅ자 만들기', '팔꿈치를 굽혀 정수리를 두 손 사이 바닥 가까이로', '엉덩이 높이는 그대로 두고 밀어 올리기'],
+  },
+  {
+    id: 'diamond-push-up', name: '다이아몬드 푸시업', en: 'Diamond Push-up', cat: 'gym', equip: '맨몸',
+    muscles: ['arms', 'chest', 'shoulders'], demo: 'diamond-push-up',
+    cues: ['두 손을 모아 엄지와 검지로 마름모 만들기', '팔꿈치는 벌리지 말고 몸 옆으로', '머리부터 발끝까지 일직선. 어려우면 무릎 대기'],
+  },
+  {
+    id: 'side-plank', name: '사이드 플랭크', en: 'Side Plank', cat: 'gym', equip: '맨몸',
+    muscles: ['core'], unit: 'sec', demo: 'side-plank',
+    cues: ['팔꿈치는 어깨 바로 아래', '엉덩이를 들어 머리부터 발끝까지 일직선', '어려우면 아래쪽 무릎 대기. 좌우 똑같이'],
+  },
+  {
+    id: 'mountain-climber', name: '마운틴 클라이머', en: 'Mountain Climber', cat: 'gym', equip: '맨몸',
+    muscles: ['core', 'legs', 'shoulders'], unit: 'sec', demo: 'mountain-climber',
+    cues: ['푸시업 자세에서 어깨는 손목 위에', '무릎을 가슴 쪽으로 빠르게 번갈아 당기기', '엉덩이가 위로 솟지 않게'],
+  },
 
   // ---------- 레슬링·주짓수식 보강 ----------
   {
@@ -292,6 +333,16 @@ export const EXERCISES = [
     id: 'db-thruster', name: '덤벨 스러스터', en: 'Dumbbell Thruster', cat: 'grapple', equip: '덤벨',
     muscles: ['legs', 'shoulders', 'core'], demo: 'db-thruster',
     cues: ['덤벨을 어깨에 두고 스쿼트', '일어서는 힘으로 머리 위까지 밀기', '체력 훈련용으로 쉬는 시간 짧게'],
+  },
+  {
+    id: 'hindu-push-up', name: '힌두 푸시업', en: 'Hindu Push-up', cat: 'grapple', equip: '맨몸',
+    muscles: ['chest', 'shoulders', 'arms'], demo: 'hindu-push-up',
+    cues: ['엉덩이를 높이 든 ㅅ자 자세에서 시작', '가슴이 바닥을 스치듯 앞으로 나가며 상체 들기', '팔을 편 채 엉덩이를 밀어 처음 자세로'],
+  },
+  {
+    id: 'sprawl', name: '스프롤', en: 'Sprawl', cat: 'grapple', equip: '맨몸',
+    muscles: ['legs', 'core', 'posterior', 'chest'], demo: 'sprawl',
+    cues: ['무릎을 낮춘 자세에서 두 손을 바닥에 짚기', '두 다리를 뒤로 던지며 엉덩이로 누르기 (태클 막는 동작)', '바로 발을 당겨 와 처음 자세로. 층간 소음이 걱정되면 한 발씩'],
   },
 ];
 

@@ -66,6 +66,28 @@ export function frontMan({ sit = 0, knees = 1.05, shift = 0, armL = 8, armR = 8,
   return { aspect: 1.6, lm };
 }
 
+// 관절 자리를 그대로 준 사람. 양쪽이 다르면 [왼쪽, 오른쪽]
+export function pointMan(pts, noise = 0.003) {
+  const lm = blank();
+  for (const [n, p] of Object.entries(pts)) for (const [k, s] of [[0, 'L'], [1, 'R']]) { const q = Array.isArray(p) ? p[k] : p; lm[J[n + s]] = { x: q.x + rnd() * noise, y: q.y + rnd() * noise, z: 0, v: k ? 0.95 : 0.7 }; }
+  const [e, h] = ['ear', 'shoulder'].map((n) => (Array.isArray(pts[n]) ? pts[n][1] : pts[n]));
+  lm[J.nose] = { x: e.x + 0.05, y: e.y + (h.y > e.y ? 0.01 : -0.01), z: 0, v: 0.95 };
+  return { aspect: 1.6, lm };
+}
+// 한 발을 뒤로 빼는 런지 (오른쪽을 봄). k: 0(섬) → 1(앉음), back: 뒤로 가는 발, thigh: 앉았을 때 앞 허벅지가 세로에서 기운 각
+export function lungeMan({ k = 0, back = 'R', thigh = 82 } = {}) {
+  const [sin, cos] = [(d) => Math.sin(rad(d)), (d) => Math.cos(rad(d))];
+  const an = { x: 0.85, y: 0.9 };
+  const kn = { x: an.x + LEN.shin * sin(12 * k), y: an.y - LEN.shin * cos(12 * k) };
+  const hip = { x: kn.x - LEN.thigh * sin(thigh * k), y: kn.y - LEN.thigh * cos(thigh * k) };
+  const kb = { x: hip.x - LEN.thigh * sin(8 * k), y: hip.y + LEN.thigh * cos(8 * k) };
+  const ab = { x: kb.x - LEN.shin * sin(78 * k), y: kb.y + LEN.shin * cos(78 * k) };
+  const sh = { x: hip.x + 0.02, y: hip.y - LEN.torso };
+  const two = (front, rear) => (back === 'R' ? [front, rear] : [rear, front]);
+  const by = (p, x, y) => ({ x: p.x + x, y: p.y + y });
+  return pointMan({ hip, shoulder: sh, elbow: by(sh, 0.01, 0.14), wrist: by(sh, 0.05, 0.26), index: by(sh, 0.05, 0.28), ear: by(sh, 0.01, -0.11), eye: by(sh, 0.04, -0.12), knee: two(kn, kb), ankle: two(an, ab), heel: two(by(an, -0.03, 0.02), by(ab, -0.03, 0.02)), toe: two(by(an, 0.09, 0.03), by(ab, 0.09, 0.03)) }, 0.002);
+}
+
 // pose(k, 몇 번째) 를 reps 번 되풀이. k: 0(시작) → 1(힘쓰는 끝) → 0
 export function clip(pose, { reps = 5, fps = 12, down = 1.2, hold = 0.25, up = 1.1, rest = 0.5, lead = 0.6 } = {}) {
   const out = [];

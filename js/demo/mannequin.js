@@ -223,7 +223,9 @@ const HANDS = {
   },
   plate: { f: [38, 46, 24], step: 1, thumb: [6, 0, 12, 14] },
   flat: { f: [10, 16, 10], step: 1, thumb: [4, 0, 8, 10] },
+  fist: { f: [58, 78, 44], step: 1, thumb: [8, 30, 22, 26] }, // 가볍게 쥔 주먹
   floor: { f: [2, 3, 2], step: 0, thumb: [22, 0, 2, 2] },
+  diamond: { f: [2, 3, 2], step: 0, thumb: [44, 0, 2, 2] }, // 두 손을 모아 짚을 때: 엄지를 더 벌림
   pinch: { f: [4, 6, 4], step: 0, thumb: [0, 0, 0, 0] },
 };
 
@@ -515,7 +517,7 @@ export class Mannequin {
     const x = V(1, 0, 0).applyQuaternion(l.th);
     const back = V().subVectors(l.kn, l.an).normalize();
     frameQ(back, V().crossVectors(x.addScaledVector(back, -x.dot(back)).normalize(), back), l.sh);
-    this._e.set(pose[`footPitch${s}`] * DEG, (pose.yaw + pose[`footYaw${s}`]) * DEG, 0);
+    this._e.set(pose[`footPitch${s}`] * DEG, (pose.yaw + pose[`footYaw${s}`]) * DEG, (pose[`footRoll${s}`] || 0) * DEG); // 옆으로 눕는 자세만 footRoll 을 씀
     l.ft.setFromEuler(this._e);
     this.pts[`knee${s}`].copy(l.kn);
     this.pts[`ankle${s}`].copy(l.an);

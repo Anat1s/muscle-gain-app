@@ -7,7 +7,7 @@ import { esc, fmtDate, I, exPic, header, toast, busy, confirmBox } from '../ui.j
 import { tone } from '../sound.js';
 import { workoutOn, workDay, routineForDay, completeSet, remaining } from '../workout.js';
 import { analyzeForm, specOf } from '../pose/form.js';
-import { CHECKS } from '../pose/form-rules.js';
+import { CHECKS, wordsOf } from '../pose/form-rules.js';
 import { drawBody } from '../pose/form-view.js';
 import { LiveCoach, doneFrames, probeTimes, syncOffset, viewsOf } from '../pose/form-live.js';
 import { backCurve, backMoments } from '../pose/back.js';
@@ -21,7 +21,8 @@ import { Stage } from '../pose/stage.js';
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const SIDE_KO = { side: '옆에서', front: '앞에서', back: '뒤에서' };
 // 누워서 하는 운동은 폰을 가로로 눕혀야 몸이 크게 나옴
-const LYING = new Set(['bench-press', 'db-bench', 'db-fly', 'close-grip-bench', 'push-up', 'plank', 'hip-thrust', 'skull-crusher', 'leg-curl', 'back-extension', 'neck-flexion', 'neck-extension', 'turkish-getup']);
+const LYING = new Set(['bench-press', 'db-bench', 'db-fly', 'close-grip-bench', 'push-up', 'plank', 'hip-thrust', 'skull-crusher', 'leg-curl', 'back-extension', 'neck-flexion', 'neck-extension', 'turkish-getup',
+  'glute-bridge', 'superman', 'pike-push-up', 'diamond-push-up', 'hindu-push-up', 'side-plank', 'mountain-climber', 'sprawl']);
 const LONGEST = 150; // 고른 영상에서 볼 길이(초)
 const SPEEDS = [0.25, 0.5, 1];
 const uniq = (a) => [...new Set(a)];
@@ -59,7 +60,7 @@ export function register(app) {
     return `<a class="item" href="#/form/${e.id}">${exPic(e.id, true)}<div class="grow"><b>${esc(e.name)}</b><small>${last ? `${fmtDate(last.date)} · ${scoreText(last)}` : sp?.none ? '뼈대를 보며 직접 확인' : `${Object.keys(viewsOf(e.id)).map((v) => SIDE_KO[v]).join(' · ')} 찍어요`}</small></div>${I.play}</a>`;
   }
   function groups(s) {
-    const hit = (e) => (e.name + e.en).toLowerCase().includes(query.toLowerCase());
+    const hit = (e) => `${e.name} ${e.en} ${e.equip}`.toLowerCase().includes(query.toLowerCase());
     if (query) return `<section class="card"><div class="list grid">${EXERCISES.filter(hit).map((e) => item(e, s)).join('') || '<p class="muted center">찾는 운동이 없어요</p>'}</div></section>`;
     const now = uniq((workoutOn(s, workDay(s))?.entries || routineForDay(s, today())?.items || []).map((x) => x.exId)).map((id) => EX_BY_ID[id]).filter(Boolean);
     const by = {};
@@ -91,6 +92,7 @@ export function register(app) {
     const from = app.from?.name;
     const back = from === 'play' ? '#/play' : from === 'ex' && app.from.arg === id ? `#/ex/${id}` : '#/form';
     const step = (b, t) => `<li><b>${b}</b><span>${t}</span></li>`;
+    const home = e.equip === '맨몸'; // 집에는 벤치가 없을 수 있음
     return `${header(e.name, { back })}
       <main class="page wide2">
         <div class="col stick"><section class="card fguide"><div class="card-h"><h2>이렇게 찍히면 돼요</h2>${Object.keys(views).length > 1 ? `<div class="seg">${['side', 'front'].map((v) => `<button class="${v === side ? 'on' : ''}" data-act="form-side" data-v="${v}">${SIDE_KO[v]}</button>`).join('')}</div>` : ''}</div>
@@ -101,8 +103,8 @@ export function register(app) {
             <button class="btn ghost block" data-act="form-file">찍어 둔 영상 고르기</button>
             ${spec?.none ? `<p class="hint">${esc(spec.none)} 대신 뼈대를 그려서 느리게 돌려 볼 수 있어요.</p>` : ''}</section>
           <section class="card"><h2>폰 놓는 법</h2><ol class="howto">
-            ${LYING.has(id) ? step('폰을 가로로 눕혀 세워 두세요.', '벤치나 가방에 기대면 돼요. 바닥에서 하면 바닥에 두세요.') : step('폰을 허리 높이에 세워 두세요.', '벤치나 덤벨 걸이에 기대고, 똑바로 세워 주세요.')}
-            ${spec?.turn && side === 'side' ? step('머리 쪽 대각선에 두세요.', '바로 옆에서 찍으면 원판이 손과 몸을 가려요. 2~3m 떨어져서 온몸이 다 나오게요.') : step(side === 'side' ? '내 옆모습이 보이게 두세요.' : '내 앞모습이 보이게 두세요.', '2~3m 떨어져서 머리부터 발끝까지 다 나오게요.')}
+            ${LYING.has(id) ? step('폰을 가로로 눕혀 세워 두세요.', home ? '바닥에 두고 물병이나 책에 기대면 돼요.' : '벤치나 가방에 기대면 돼요. 바닥에서 하면 바닥에 두세요.') : step('폰을 허리 높이에 세워 두세요.', home ? '의자나 책상에 올리고, 똑바로 세워 주세요.' : '벤치나 덤벨 걸이에 기대고, 똑바로 세워 주세요.')}
+            ${spec?.turn && side === 'side' ? step('머리 쪽 대각선에 두세요.', '바로 옆에서 찍으면 원판이 손과 몸을 가려요. 2~3m 떨어져서 온몸이 다 나오게요.') : step(spec?.only ? '가슴이 폰을 보게 옆으로 누우세요.' : side === 'side' ? '내 옆모습이 보이게 두세요.' : '내 앞모습이 보이게 두세요.', '2~3m 떨어져서 머리부터 발끝까지 다 나오게요.')}
             ${step('화면에 나 혼자만 나오게 해 주세요.', '뒤에 다른 사람이 있으면 헷갈릴 수 있어요.')}</ol></section>
           ${views[side] ? `<section class="card"><h2>${SIDE_KO[side]} 찍으면 보는 것</h2><div class="chips">${views[side].map((n) => `<span class="chip static">${esc(n)}</span>`).join('')}</div></section>` : `<section class="card"><h2>이런 걸 확인해 보세요</h2><ol class="cues">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></section>`}
           ${past.length ? `<section class="card"><h2>지난 기록</h2>${past.length > 1 ? `<div class="fbars" aria-hidden="true">${past.map((r) => { const v = r.total ? r.good / r.total : 0; return `<div><i style="height:${Math.max(6, v * 100)}%"></i><small>${Math.round(v * 100)}</small></div>`; }).join('')}</div>` : ''}<div class="list">${[...past].reverse().map(pastItem).join('')}</div></section>` : ''}
@@ -167,8 +169,8 @@ export function register(app) {
             ${set ? `<button class="btn red block" data-act="form-log">오늘 기록 ${set.si + 1}세트에 ${Math.round(r.total)}${r.unit === '초' ? '초' : '회'}로 넣기</button>` : ''}
             ${go ? `<a class="btn ${set ? 'ghost' : 'red'} block" href="#/play">운동 이어서 하기</a>` : ''}
             ${!r.total && !free ? `<button class="btn red block" data-act="${again[0]}">${cur.source === 'file' ? again[1] : '다시 찍기'}</button>` : ''}</section>
-          ${r.issues.length ? `<section class="card"><h2>고칠 점</h2><div class="pitems">${r.issues.map((x, i) => `<button class="fissue lv${x.level}" ${res ? `data-act="form-issue" data-i="${i}"` : 'disabled'}><i></i><div><b>${esc(x.text || CHECKS[x.id]?.text || x.name)}</b><small>${countText(r, x)}</small><p>${esc(x.fix || CHECKS[x.id]?.fix || '')}</p></div>${res ? '<em>장면 보기</em>' : ''}</button>`).join('')}</div>
-            <button class="chip fask" data-act="trainer-fill" data-q="${esc(`${e.name} 자세 체크에서 '${r.issues[0].text || CHECKS[r.issues[0].id]?.text || r.issues[0].name}'가 나왔어. 어떻게 고치면 돼?`)}">${I.chat} 트레이너에게 물어보기</button></section>` : ''}
+          ${r.issues.length ? `<section class="card"><h2>고칠 점</h2><div class="pitems">${r.issues.map((x, i) => `<button class="fissue lv${x.level}" ${res ? `data-act="form-issue" data-i="${i}"` : 'disabled'}><i></i><div><b>${esc(x.text || wordsOf(exId, x.id).text || x.name)}</b><small>${countText(r, x)}</small><p>${esc(x.fix || wordsOf(exId, x.id).fix || '')}</p></div>${res ? '<em>장면 보기</em>' : ''}</button>`).join('')}</div>
+            <button class="chip fask" data-act="trainer-fill" data-q="${esc(`${e.name} 자세 체크에서 '${r.issues[0].text || wordsOf(exId, r.issues[0].id).text || r.issues[0].name}'가 나왔어. 어떻게 고치면 돼?`)}">${I.chat} 트레이너에게 물어보기</button></section>` : ''}
           ${free ? `<section class="card"><h2>이런 걸 확인해 보세요</h2><ol class="cues">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></section>` : ''}
           ${good.length && r.total ? `<section class="card"><h2>잘한 점</h2><div class="chips">${good.map((n) => `<span class="chip static ok">✓ ${esc(n)}</span>`).join('')}</div></section>` : ''}
           ${byEye ? `<section class="card"><h2>등은 직접 확인해 보세요</h2><p class="muted">이번 영상에서는 등이 말리는지 재지 못했어요. 가장 숙인 장면에서 등이 초록 점선처럼 곧은지 봐 주세요.</p><button class="btn ghost block" data-act="form-back">그 장면 보기</button></section>` : ''}

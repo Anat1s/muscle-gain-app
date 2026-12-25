@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeForm, clean, findReps, specOf } from '../js/pose/form.js';
-import { CHECKS, SPECS } from '../js/pose/form-rules.js';
+import { CHECKS, SPECS, wordsOf } from '../js/pose/form-rules.js';
 import { frameAt, ghostOf, indexAt, wrongAt } from '../js/pose/form-view.js';
 import { LiveCoach, doneFrames, koNum, placeOf, probeTimes, syncOffset, viewsOf } from '../js/pose/form-live.js';
-import { EXERCISES } from '../js/data/exercises.js';
+import { EXERCISES, EX_BY_ID } from '../js/data/exercises.js';
 import { J } from '../js/pose/joints.js';
-import { sideMan, proneMan, frontMan, clip } from './figure.mjs';
+import { DEFAULT_ROUTINES } from '../js/data/routines.js';
+import { sideMan, proneMan, frontMan, lungeMan, pointMan, clip } from './figure.mjs';
 
 const mix = (a, b, k) => a + (b - a) * k;
 const ids = (r) => r.issues.map((x) => x.id);
@@ -124,7 +125,7 @@ test('볼 것이 없는 영상, 자동으로 볼 수 없는 운동', () => {
   assert.ok(none.spec.none);
   assert.equal(analyzeForm('없는-운동', clip(curl())).spec, null);
 });
-test('앱의 운동 54개 모두 규칙이나 안내가 있고, 규칙이 쓰는 이름이 모두 있음', () => {
+test('앱의 운동 모두 규칙이나 안내가 있고, 규칙이 쓰는 이름이 모두 있음', () => {
   for (const e of EXERCISES) assert.ok(specOf(e.id), e.id);
   for (const [id, s] of Object.entries(SPECS)) {
     assert.ok(EXERCISES.some((e) => e.id === id), id);
@@ -360,4 +361,64 @@ test('슈러그: 귀 위치가 같이 따라 올라가도 어깨가 오르내리
   const up = (k) => { const f = frontMan({ armL: 6, armR: 6, elbow: 4, noise: 0.0015 }); for (const n of ['shoulder', 'elbow', 'wrist']) for (const s of ['L', 'R']) f.lm[J[n + s]].y -= 0.016 * k; for (const s of ['L', 'R']) f.lm[J[`ear${s}`]].y -= 0.012 * k; return f; };
   assert.equal(analyzeForm('shrug', clip(up, { reps: 5 })).total, 5);
   assert.equal(analyzeForm('shrug', clip(() => up(0), { reps: 5 })).total, 0, '가만히 서 있으면 세지 않음');
+});
+test('런지: 좌우를 번갈아 해도 그때그때 앞다리를 봄', () => {
+  for (const id of ['db-lunge', 'bw-lunge']) {
+    const alt = (o) => analyzeForm(id, clip((k, n) => lungeMan({ k, back: n % 2 ? 'L' : 'R', ...o?.(n) }), { reps: 6 }));
+    const ok = alt();
+    assert.equal(ok.total, 6);
+    assert.deepEqual(ids(ok), []);
+    assert.deepEqual([...new Set(ok.reps.map((r, i) => `${i % 2}${ok.X.legs[r.m]}`))].sort(), ['0L', '1R']);
+    // 오른발이 앞일 때만 덜 앉으면 그 횟수만
+    const half = alt((n) => (n % 2 ? { thigh: 44 } : null));
+    assert.deepEqual(half.issues.find((x) => x.id === 'lunge').reps, [1, 3, 5]);
+    assert.equal(half.good, 3);
+  }
+});
+// 옆으로 버티는 사람을 앞에서 본 모습. sag: 엉덩이가 내려온(+) 만큼
+const sideHold = (sag) => pointMan({ shoulder: [{ x: 1.0, y: 0.72 }, { x: 0.96, y: 0.54 }], hip: [{ x: 0.75, y: 0.77 + sag }, { x: 0.72, y: 0.68 + sag }], knee: [{ x: 0.55, y: 0.81 + sag / 2 }, { x: 0.54, y: 0.75 + sag / 2 }], ankle: [{ x: 0.35, y: 0.86 }, { x: 0.34, y: 0.82 }], heel: { x: 0.33, y: 0.86 }, toe: { x: 0.33, y: 0.83 }, elbow: [{ x: 1.0, y: 0.87 }, { x: 0.95, y: 0.4 }], wrist: [{ x: 1.02, y: 0.87 }, { x: 0.95, y: 0.27 }], index: { x: 1.03, y: 0.87 }, ear: { x: 1.08, y: 0.6 }, eye: { x: 1.09, y: 0.61 } });
+const still = (pose, sec = 20) => Array.from({ length: sec * 10 }, (_, i) => ({ t: i / 10, ...pose(i / 10) }));
+test('사이드 플랭크: 앞에서 보고, 자세를 잡고 푸는 동안은 빼고 셈', () => {
+  const ok = analyzeForm('side-plank', still(() => sideHold(0)));
+  assert.equal(ok.view, 'front');
+  assert.equal(ok.unit, '초');
+  assert.deepEqual(ids(ok), []);
+  assert.ok(ok.total > 18 && ok.good > 18, `${ok.total}`);
+  // 처음 1초에 엉덩이를 들고, 마지막 1초에 내림
+  const real = analyzeForm('side-plank', still((t) => sideHold(0.09 * Math.max(0, 1 - t, t - 19))));
+  assert.deepEqual(ids(real), []);
+  // 오래 처져 있으면 알려 줌: 처음부터 끝까지, 중간부터 끝까지
+  assert.deepEqual(ids(analyzeForm('side-plank', still(() => sideHold(0.08)))), ['sideSag']);
+  const late = analyzeForm('side-plank', still((t) => sideHold(t > 12 ? 0.08 : 0)));
+  assert.deepEqual(ids(late), ['sideSag']);
+  assert.ok(late.good > 10 && late.good < 14, `${late.good}`);
+  assert.deepEqual(ids(analyzeForm('side-plank', still(() => sideHold(-0.13)))), ['sidePike']);
+});
+test('마운틴 클라이머: 다리가 움직여도 이어서 세고, 엉덩이와 손 자리만 봄', () => {
+  const climb = (hip, hand = 0) => (t) => { const u = Math.sin(t * 6); const h = { x: 0.8, y: 0.62 + hip }; const leg = (k) => ({ knee: { x: 0.68 + 0.2 * k, y: 0.72 }, ankle: { x: 0.42 + 0.3 * k, y: 0.8 } }); const [l, r] = [leg((1 + u) / 2), leg((1 - u) / 2)]; return pointMan({ shoulder: { x: 1.05, y: 0.58 }, hip: h, elbow: { x: 1.05 + hand / 2, y: 0.72 }, wrist: { x: 1.05 + hand, y: 0.86 }, index: { x: 1.08 + hand, y: 0.86 }, knee: [l.knee, r.knee], ankle: [l.ankle, r.ankle], heel: [l.ankle, r.ankle], toe: [l.ankle, r.ankle], ear: { x: 1.15, y: 0.56 }, eye: { x: 1.18, y: 0.58 } }); };
+  const ok = analyzeForm('mountain-climber', still(climb(0)));
+  assert.ok(ok.total > 18, `${ok.total}`);
+  assert.deepEqual(ids(ok), []);
+  assert.deepEqual(ids(analyzeForm('mountain-climber', still(climb(-0.14)))), ['climbHip']);
+  assert.deepEqual(ids(analyzeForm('mountain-climber', still(climb(0, 0.16)))), ['climbHand']);
+});
+test('파이크 푸시업: 엉덩이 높이와 내려가는 깊이', () => {
+  // hip: 엉덩이가 어깨보다 높은 만큼, low: 어깨가 내려간 만큼
+  const pike = (hip, low) => (k) => { const s = { x: 1.0, y: 0.6 + low * k }; const e = { x: 0.99 - 0.6 * low * k, y: s.y + 0.14 - 0.15 * low * k }; return pointMan({ shoulder: s, elbow: e, wrist: { x: 1.03, y: 0.88 }, index: { x: 1.06, y: 0.88 }, hip: { x: 0.8, y: s.y - hip }, knee: { x: 0.68, y: 0.66 }, ankle: { x: 0.55, y: 0.85 }, heel: { x: 0.53, y: 0.82 }, toe: { x: 0.6, y: 0.88 }, ear: { x: 1.02, y: s.y + 0.09 }, eye: { x: 1.0, y: s.y + 0.1 } }); };
+  const ok = analyzeForm('pike-push-up', clip(pike(0.17, 0.14), { reps: 4 }));
+  assert.equal(ok.total, 4);
+  assert.ok(!ids(ok).includes('pikeHip'));
+  assert.ok(ids(analyzeForm('pike-push-up', clip(pike(0.0, 0.14), { reps: 4 }))).includes('pikeHip'));
+  assert.ok(ids(analyzeForm('pike-push-up', clip(pike(0.17, 0.05), { reps: 4 }))).includes('pressDeep'));
+});
+test('맨몸 루틴 운동에는 무게나 기구를 쓰라는 말이 나오지 않음', () => {
+  const use = new Set(DEFAULT_ROUTINES.filter((r) => r.cat === 'bodyweight').flatMap((r) => r.items.map((i) => i.exId)));
+  for (const id of use) {
+    const s = specOf(id);
+    if (s.none) { assert.match(s.none, /어려워요/); continue; }
+    for (const c of s.checks) for (const k of ['text', 'cue', 'fix']) assert.doesNotMatch(wordsOf(id, c)[k], /무게를 (조금 )?(줄|낮|한 단계)|같은 무게|원판|덤벨|바벨|벤치/, `${EX_BY_ID[id].name} ${c}.${k}`);
+  }
+  // 저장된 기록을 다시 볼 때도 같은 말
+  const r = analyzeForm('bw-squat', clip(squat({ trunk: 66 })));
+  assert.equal(r.issues.find((x) => x.id === 'trunkFwd').fix, wordsOf('bw-squat', 'trunkFwd').fix);
 });

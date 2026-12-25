@@ -3,7 +3,7 @@
 import { DEFAULT_ROUTINES } from './data/routines.js';
 
 const KEY = 'gainlab.v1';
-const VERSION = 3; // 2: 부위별 루틴과 분류(cat) 추가, 3: 주 1~2회 루틴, 체형·자세 분석 기록, 트레이너 대화
+const VERSION = 4; // 2: 부위별 루틴과 분류(cat) 추가, 3: 주 1~2회 루틴, 체형·자세 분석 기록, 트레이너 대화, 4: 맨몸 루틴
 
 function fresh() {
   return {
@@ -41,6 +41,11 @@ function migrate(data) {
     const have = new Set(d.routines.map((r) => r.id));
     const add = DEFAULT_ROUTINES.filter((r) => /^r-w\d/.test(r.id) && !have.has(r.id));
     d.routines = [...d.routines, ...structuredClone(add).map((r) => ({ ...r, days: [] }))];
+  }
+  if ((data.version || 1) < 4) {
+    // 맨몸 루틴만 더함. 쓰던 루틴과 요일은 그대로, 지운 루틴은 되살리지 않음
+    const have = new Set(d.routines.map((r) => r.id));
+    d.routines = [...d.routines, ...structuredClone(DEFAULT_ROUTINES).filter((r) => r.cat === 'bodyweight' && !have.has(r.id))];
   }
   d.version = VERSION;
   return d;

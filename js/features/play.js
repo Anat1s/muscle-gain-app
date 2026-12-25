@@ -199,7 +199,9 @@ export function register(app) {
       .filter(({ e, rec }) => rec?.weight && e.sets.some((x) => x.done && Number(x.w) && Number(x.w) < rec.weight));
     const tg = targets(s);
     const leftP = tg ? Math.max(0, Math.round(tg.protein - dayTotals(s, w.date).p)) : 0;
-    const stats = [[r.sets, '완료한 세트'], [r.volume >= 1000 ? `${(r.volume / 1000).toFixed(1)}t` : `${fmt1(r.volume)}kg`, '들어 올린 무게'], r.minutes && [`${r.minutes}분`, '운동 시간'], r.records.length && [r.records.length, '최고 기록']].filter(Boolean);
+    const body = !r.volume; // 맨몸 운동만 한 날
+    const diff = body ? r.repsDiff : r.volumeDiff;
+    const stats = [[r.sets, '완료한 세트'], body ? r.reps && [`${r.reps}회`, '모두 합친 횟수'] : [r.volume >= 1000 ? `${(r.volume / 1000).toFixed(1)}t` : `${fmt1(r.volume)}kg`, '들어 올린 무게'], r.minutes && [`${r.minutes}분`, '운동 시간'], r.records.length && [r.records.length, '최고 기록']].filter(Boolean);
     const nameOf = (x) => esc(EX_BY_ID[x]?.name || x);
     const pic = (x) => (EX_BY_ID[x] ? exPic(x) : '');
     return `${header('운동 마무리', { back: '#/home' })}
@@ -207,7 +209,7 @@ export function register(app) {
         <div class="col">
           <section class="card done-hero"><p class="done-mark">✓</p><h2>수고했어요!</h2><p class="muted">${esc(w.name)} · ${fmtDate(w.date)}</p>
             <div class="gstats n${stats.length}">${stats.map(([v, l]) => `<div class="gstat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-            ${r.volumeDiff != null ? `<p class="hint lv-${r.volumeDiff >= 0 ? 'good' : 'info'}">지난번 같은 루틴(${fmtDate(r.last.date)})보다 총무게가 <b>${Math.abs(Math.round(r.volumeDiff))}% ${r.volumeDiff >= 0 ? '늘었어요' : '줄었어요'}</b>${r.volumeDiff < 0 ? '. 잠이나 식사가 부족했다면 자연스러운 일이에요' : ''}</p>` : ''}
+            ${diff != null ? `<p class="hint lv-${diff >= 0 ? 'good' : 'info'}">지난번 같은 루틴(${fmtDate(r.last.date)})보다 ${body ? '횟수가' : '총무게가'} <b>${Math.abs(Math.round(diff))}% ${diff >= 0 ? '늘었어요' : '줄었어요'}</b>${diff < 0 ? '. 잠이나 식사가 부족했다면 자연스러운 일이에요' : ''}</p>` : ''}
           </section>
           ${r.records.length || r.firsts.length ? `<section class="card"><h2>기록</h2><div class="list">
             ${r.records.map((x) => `<div class="item">${pic(x.exId)}<div class="grow"><b>${nameOf(x.exId)}</b><small>${x.text}</small></div><span class="badge red">최고 기록</span></div>`).join('')}

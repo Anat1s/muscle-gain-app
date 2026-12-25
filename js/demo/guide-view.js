@@ -29,7 +29,8 @@ export class GuideView extends DemoPlayer {
     if (!this.guide) return;
     const work = this.scan().X;
     const sg = work && (work.armOnly || work.legOnly) === 'R' ? -1 : 1;
-    const yaw = view === 'side' ? sg * (90 - turn) : view === 'back' ? 180 : 0;
+    // front: 가슴이 앞(+Z)이 아닌 곳을 보는 시연에서 그 방향 (옆으로 누운 사이드 플랭크)
+    const yaw = view === 'side' ? sg * (90 - turn) : (this.demo.front || 0) + (view === 'back' ? 180 : 0);
     this.dir = new THREE.Vector3(Math.sin((yaw * Math.PI) / 180), 0.06, Math.cos((yaw * Math.PI) / 180)).normalize();
     this.faces = view === 'side' ? -sg : 0; // 화면에서 바라보는 쪽 (왼쪽 -1)
     this.fitAll();

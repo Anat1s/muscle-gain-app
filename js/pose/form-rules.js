@@ -55,6 +55,11 @@ export const CHECKS = {
   hipsUp: { ghost: ['hipBack'], name: '엉덩이', text: '엉덩이가 벤치에서 떠요', cue: '엉덩이 붙이고', fix: '엉덩이를 벤치에 붙인 채로 발로 바닥을 밀어 주세요. 뜬다면 무게를 낮추세요.', part: ['thigh'], view: 'side', run: (c) => c.range('hipY', 'all', [0.16, 0.26]) },
   sag: { ghost: ['line'], name: '몸통 일직선', text: '허리가 아래로 처져요', cue: '배에 힘', fix: '배꼽을 당기고 엉덩이를 조여서 머리부터 발끝까지 일직선을 만드세요.', part: ['trunk', 'thigh'], view: 'side', run: (c) => c.never('line', 'all', 1, [10, 18]) },
   pike: { ghost: ['line'], name: '몸통 일직선', text: '엉덩이가 위로 솟았어요', cue: '엉덩이 내리고', fix: '엉덩이를 어깨와 발끝을 잇는 선까지 내려 주세요.', part: ['trunk', 'thigh'], view: 'side', run: (c) => c.never('line', 'all', -1, [-24, -34]) },
+  pikeHip: { ghost: ['hipHigh'], name: '엉덩이 높이', text: '엉덩이가 내려왔어요', cue: '엉덩이 더 높이', fix: '발을 손 쪽으로 조금 더 걸어와서 엉덩이를 높이 두세요. 몸이 펴지면 어깨 대신 가슴 운동이 돼요.', part: ['trunk', 'thigh'], view: 'side', run: (c) => c.never('hipA', 'all', 1, [122, 138]) },
+  sideSag: { ghost: ['line'], name: '몸 일직선', text: '엉덩이가 아래로 처져요', cue: '엉덩이 올리고', fix: '아래쪽 옆구리에 힘을 주고 엉덩이를 들어서 머리부터 발끝까지 일직선을 만드세요.', part: ['trunk', 'thigh'], run: (c) => c.never('lineM', 'all', 1, [12, 20]) },
+  sidePike: { ghost: ['line'], name: '몸 일직선', text: '엉덩이를 너무 높이 들었어요', cue: '엉덩이 조금 내리고', fix: '엉덩이를 어깨와 발을 잇는 선까지만 내려 주세요.', part: ['trunk', 'thigh'], run: (c) => c.never('lineM', 'all', -1, [-20, -30]) },
+  climbHip: { ghost: ['hipDown'], name: '엉덩이 높이', text: '엉덩이가 위로 솟았어요', cue: '엉덩이 내리고', fix: '엉덩이를 어깨와 같은 높이까지 내리고 배에 힘을 주세요. 힘들면 다리를 천천히 바꾸세요.', part: ['trunk'], view: 'side', run: (c) => c.never('trunk', 'all', 1, [100, 112]) },
+  climbHand: { ghost: ['armPlumb'], name: '손 위치', text: '어깨가 손보다 뒤로 빠졌어요', cue: '어깨를 손 위로', fix: '어깨가 손목 바로 위에 오게 몸을 조금 앞으로 옮기세요.', part: ['upper', 'fore'], view: 'side', run: (c) => c.never('reachF', 'all', 1, [0.42, 0.6]) },
 
   // ---------- 당기기 ----------
   swing: { ...swing, run: (c) => c.range('trunk', 'all', c.lim('swing', [14, 23])) },
@@ -88,9 +93,16 @@ export const CHECKS = {
 };
 
 // signal: [재는 값, 힘쓰는 끝이 큰 쪽(+1)/작은 쪽(-1)], range: 한 번으로 칠 최소 크기
+// only: 이 방향에서만 찍는 운동. 누워 있으면 어깨너비로 방향을 알 수 없어서 정해 둠. say: 이 운동에서만 다르게 할 말
 // flat: 팔이 옆모습 그대로 움직이는 운동 ('both' 는 두 팔이 늘 같이, 'one' 은 번갈아 할 수도 있음)
 // turn: 큰 원판이 몸을 가리는 운동은 바로 옆이 아니라 머리 쪽으로 이만큼 돌아간 자리에서 찍음(도)
 // lift: 드는 동작이 앞(1)인지 뒤(2)인지, stand: 서서 하는 운동(걸어 다니는 동안은 세지 않음)
+// 집에서 하는 맨몸 운동: 무게와 기구 이야기를 뺀 말
+const HOME = {
+  trunkFwd: { fix: '가슴을 들고 엉덩이와 무릎을 같이 굽혀 보세요. 팔을 앞으로 뻗으면 균형 잡기가 쉬워요.' },
+  heel: { fix: '발 전체로 바닥을 누르세요. 발목이 뻣뻣하면 뒤꿈치 밑에 접은 수건을 대도 좋아요.' },
+  fast: { fix: '내릴 때 2초쯤 버티면 같은 횟수로도 근육이 더 자라요.' },
+};
 const squat = { view: 'side', signal: ['knee', -1], signalFront: ['hipH', -1], range: 32, rangeFront: 0.25, lift: 2, stand: true, checks: ['depth', 'depthF', 'trunkFwd', 'hipsFirst', 'heel', 'valgus', 'shift', 'standUp', 'fast'] };
 const lunge = { view: 'side', signal: ['knee', -1], range: 28, lift: 2, frontLeg: true, checks: ['lunge', 'kneeFwd', 'trunkFwd', 'fast'], trunk: [30, 44] };
 const curl = { view: 'side', flat: 'one', signal: ['elbow', -1], range: 40, lift: 1, stand: true, checks: ['drift', 'sway', 'curlTop', 'armOpen', 'fast'] };
@@ -98,16 +110,19 @@ const ohp = { view: 'side', signal: ['wr', 1], range: 0.42, lift: 1, checks: ['l
 const bench = { view: 'side', signal: ['wr', -1], range: 0.38, lift: 2, open: 'rest', checks: ['pressDeep', 'lockArm', 'uneven', 'fast'] };
 const row = { view: 'side', signal: ['elbow', -1], range: 35, lift: 1, checks: ['swing', 'pullShort', 'armOpen', 'fast'] };
 const pullup = { fixedHand: true, view: 'front', signal: ['chin', 1], range: 0.4, lift: 1, checks: ['chinTop', 'armOpen', 'bodySwing', 'fast'] };
+const pushup = { ...bench, signal: ['wr', 1], range: 0.22, fixedHand: true, lock: [140, 124], checks: ['sag', 'pike', 'pressDeep', 'lockArm', 'fast'], say: HOME };
 const fly = { view: 'front', signal: ['span', 1], range: 0.8, lift: 2, checks: ['flyBend', 'uneven', 'fast'] };
 const SMALL = '움직임이 작아서 영상만으로는 맞고 틀림을 판단하기 어려워요.';
 
 export const SPECS = {
   'back-squat': squat,
+  'bw-squat': { ...squat, say: HOME },
   'goblet-squat': { ...squat, trunk: [40, 51] },
   'zercher-squat': { ...squat, trunk: [45, 56] },
   'db-thruster': { ...squat, trunk: [40, 51], checks: ['depth', 'depthF', 'trunkFwd', 'heel', 'valgus', 'lockArm'], open: 'after' },
   'leg-press': { view: 'side', signal: ['knee', -1], range: 30, lift: 2, checks: ['legBack', 'fast'] },
   'db-lunge': lunge,
+  'bw-lunge': { ...lunge, say: HOME },
   'bulgarian-split-squat': { ...lunge, trunk: [36, 50], shin: [42, 54] },
   deadlift: { view: 'side', signal: ['trunk', -1], range: 24, lift: 1, stand: true, checks: ['round', 'barFar', 'pullOrder', 'lockHip', 'leanBack', 'hipsLow'] },
   'romanian-deadlift': { view: 'side', signal: ['trunk', 1], range: 26, lift: 2, stand: true, top: 'rest', checks: ['round', 'barFar', 'hinge', 'rdlKnee', 'lockHip', 'leanBack', 'fast'] },
@@ -135,21 +150,33 @@ export const SPECS = {
   'db-bench': { ...bench, openStart: true },
   'close-grip-bench': { ...bench, turn: -35, checks: ['pressDeep', 'lockArm', 'hipsUp', 'fast'] },
   'incline-db-press': { ...bench, openStart: true },
-  'push-up': { ...bench, signal: ['wr', 1], range: 0.22, fixedHand: true, lock: [140, 124], checks: ['sag', 'pike', 'pressDeep', 'lockArm', 'fast'] },
+  'push-up': pushup,
+  'diamond-push-up': { ...pushup, range: 0.16 },
+  'pike-push-up': { ...pushup, range: 0.11, deep: [120, 136], checks: ['pikeHip', 'pressDeep', 'lockArm', 'fast'], say: { ...HOME, pressDeep: { fix: '정수리가 두 손 사이 바닥 가까이 올 때까지 천천히 내려가세요.' } } },
   dips: { ...bench, signal: ['wr', 1], range: 0.22, fixedHand: true, checks: ['pressDeep', 'lockArm', 'bodySwing', 'fast'] },
   'db-fly': { view: 'side', signal: ['wr', -1], range: 0.3, lift: 2, openStart: true, checks: ['flyOpen', 'fast'] },
   'cable-crossover': { ...fly, signal: ['span', -1], lift: 1, bendAt: 'rest' },
   'hip-thrust': { view: 'side', turn: -35, signal: ['hipA', 1], range: 22, lift: 1, checks: ['thrustTop', 'thrustOver', 'shinTilt', 'fast'] },
+  'glute-bridge': { view: 'side', signal: ['hipA', 1], range: 18, lift: 1, checks: ['thrustTop', 'thrustOver', 'shinTilt', 'fast'], say: HOME },
   'back-extension': { view: 'side', signal: ['hipA', 1], range: 28, lift: 1, checks: ['extLow', 'extOver', 'fast'] },
   'leg-extension': { view: 'side', signal: ['knee', 1], range: 30, lift: 1, checks: ['legOut', 'fast'] },
   'leg-curl': { view: 'side', signal: ['knee', -1], range: 30, lift: 1, knee: [92, 112], checks: ['legBack', 'fast'] },
   'calf-raise': { view: 'side', signal: ['heel', 1], range: 9, lift: 1, checks: ['calfKnee'] },
   'hanging-leg-raise': { view: 'side', signal: ['hipA', -1], range: 30, lift: 1, checks: ['legUp', 'bodySwing', 'fast'] },
   plank: { view: 'side', signal: ['line', 1], hold: true, checks: ['sag', 'pike'] },
+  // 옆으로 버티는 동작이라 앞에서 찍어야 몸이 한 줄인지 보임
+  'side-plank': { view: 'front', only: 'front', signal: ['lineM', 1], hold: true, checks: ['sideSag', 'sidePike'] },
+  // 다리는 계속 움직이므로 상체와 손 자리만 봄
+  'mountain-climber': { view: 'side', signal: ['trunk', 1], hold: true, legsMove: true, checks: ['climbHip', 'climbHand'] },
   shrug: { view: 'front', signal: ['shoulderH', 1], range: 0.04, lift: 1, stand: true, checks: ['armStraight'] },
   'db-snatch': { view: 'side', signal: ['wr', 1], range: 0.9, lift: 1, oneArm: true, checks: ['lockArm', 'leanBack'] },
   'farmers-carry': { none: '걸어가는 운동이라 한자리에서 찍은 영상으로는 판단하기 어려워요.' },
   'turkish-getup': { none: '눕고 일어서는 여러 동작이 이어져서 자동으로 판단하기 어려워요.' },
+  sprawl: { none: '서고 엎드리는 동작이 빠르게 이어져서 자동으로 판단하기 어려워요.' },
+  'hindu-push-up': { none: '온몸이 물결치듯 움직이는 운동이라 자동으로 판단하기 어려워요.' }, superman: { none: SMALL },
   'wrist-curl': { none: SMALL }, 'plate-halo': { none: SMALL }, 'plate-steering': { none: SMALL },
   'plate-pinch': { none: SMALL }, 'neck-flexion': { none: SMALL }, 'neck-extension': { none: SMALL },
 };
+
+// 운동에 맞는 말 (저장된 기록에는 어떤 잘못인지만 남기므로 여기서 다시 찾음)
+export const wordsOf = (exId, id) => ({ ...CHECKS[id], ...SPECS[exId]?.say?.[id] });
