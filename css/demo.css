@@ -64,3 +64,5 @@
 @keyframes demo-pulse { from { opacity: .35; } to { opacity: 1; } }
 .demo-wide .demo-head { top: 4.5%; }
 .demo-wide .demo-intro .l1, .demo-wide .demo-intro .l2 { font-size: 26px; }
+.demo-short .demo-intro { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 9px; } /* 낮은 칸: 서 있는 마네킹 머리에 닿지 않게 한 줄로 */
+.demo-short .demo-intro .l1, .demo-short .demo-intro .l2 { margin: 0; font-size: 18px; letter-spacing: 0.1em; }

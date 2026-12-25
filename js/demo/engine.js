@@ -528,6 +528,8 @@ function fullPose(kf, base) {
   if (o.handR && !o.handR.pole) o.handR = { ...o.handR, pole: [-0.3, -0.2, -1] };
   return o;
 }
+const SHORT = 300; // 운동 중 화면처럼 이보다 낮은 칸에서는 첫 제목을 한 줄로 (demo.css .demo-short)
+
 // 두 시점 사이를 각도·거리·높이로 나눠 이음 (보는 점에서 잰 자리). 곧장 이으면 앞에서 뒤로 넘어갈 때 카메라가 몸을 뚫고 지나감
 function orbit(out, from, to, e) {
   const a = from.pos.clone().sub(from.tgt);
@@ -704,6 +706,7 @@ export class DemoPlayer {
     // 폴드·태블릿처럼 가로로 넓은 화면: 제목이 머리를 가리지 않게 인물을 조금 아래로
     const wide = w / h > 0.85;
     this.container.classList.toggle('demo-wide', wide);
+    this.container.classList.toggle('demo-short', h < SHORT);
     this.camera.zoom = wide ? 0.94 : 1;
     if (wide) this.camera.setViewOffset(w, h, 0, -0.045 * h, w, h);
     else this.camera.clearViewOffset();
@@ -719,6 +722,7 @@ export class DemoPlayer {
     const keep = this.mq.pose;
     const all = ['headTop', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeTipL', 'toeTipR'];
     const wide = this.w / this.h > 0.85;
+    const [plain, tagged] = this.h < SHORT ? [0.44, 0.32] : [wide ? 0.5 : 0.53, 0.46]; // 제목 아래 (꼬리표가 있으면 더 아래)
     this.fits = [-1, ...this.steps.keys()].map((i) => {
       const cs = this.cameraFor(i);
       const st = this.steps[Math.max(0, i)];
@@ -743,7 +747,7 @@ export class DemoPlayer {
       dir.normalize();
       const right = new THREE.Vector3().crossVectors(UP, dir).normalize();
       const up = new THREE.Vector3().crossVectors(dir, right);
-      const top = st.tag && i >= 0 ? 0.46 : wide ? 0.5 : 0.53; // 제목 아래
+      const top = st.tag && i >= 0 ? tagged : plain;
       const box = { x0: -0.86, x1: 0.86, y0: -0.86, y1: top };
       const v = new THREE.Vector3();
       for (let it = 0; it < 7; it++) {

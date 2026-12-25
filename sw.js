@@ -1,5 +1,5 @@
 // 오프라인 캐시. 파일을 바꾸면 VERSION을 올려야 폰에 새 버전이 반영돼요.
-const VERSION = 'gainlab-v20';
+const VERSION = 'gainlab-v21';
 // 영상 분석 파일(약 13MB)은 처음 쓸 때 한 번만 받고, 앱 버전이 바뀌어도 지우지 않음. 그 파일을 바꿀 때만 숫자를 올림
 const POSE = 'gainlab-pose-1';
 const isPose = (path) => /\/(vendor\/mediapipe|models\/pose)/.test(path);
